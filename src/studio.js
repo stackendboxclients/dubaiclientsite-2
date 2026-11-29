@@ -39,7 +39,7 @@ export function hologramEdges(root, scan) {
   const meshes = [], lines = [], shared = new Map();
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const m of meshes) {
-    if (!shared.has(m.geometry)) shared.set(m.geometry, new THREE.EdgesGeometry(m.geometry, 32));
+    if (!shared.has(m.geometry)) shared.set(m.geometry, new THREE.EdgesGeometry(m.geometry, 44));
     const l = new THREE.LineSegments(shared.get(m.geometry), mat);
     l.renderOrder = 2; l.raycast = () => {}; m.add(l); lines.push(l);
   }
@@ -100,7 +100,10 @@ export function dress(root, rules = [], scan) {
       const rule = rules.find(([re]) => re.test(src.name));
       let m = rule ? rule[1](src) : src.clone();
       m.name = src.name;
-      if (m.isMeshStandardMaterial) m.envMapIntensity = 1.15;
+      // True light transmission renders the whole scene twice every frame, so glass is simply see-through.
+      if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = Math.min(m.opacity, 0.4); m.depthWrite = false; }
+      if (m.isMeshStandardMaterial) m.envMapIntensity = 1.2;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (m[k]) m[k].anisotropy = 8;
       if (scan) patch(m, scan);
       seen.set(src, m);
     }
@@ -129,7 +132,7 @@ export async function loadCar(name, scan) {
   const car = dress(await loadModel(name), LOOKS[name], scan);
   // Normalise: real-world length, wheels on y = 0, centred, nose towards +z.
   const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3());
-  const target = { pagani: 4.6, porsche: 4.55, ferrari: 4.45, ghost: 5.0, bike: 2.7 }[name] || 4.6;
+  const target = { pagani: 4.6, porsche: 4.55, ferrari: 4.45, ghost: 5.0, ninja: 2.75, sprinter: 5.2 }[name] || 4.6;
   let probe = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
   if (probe.x > probe.z) { car.rotation.y = Math.PI / 2; car.updateMatrixWorld(true); }
   const k = target / Math.max(size.x, size.z);

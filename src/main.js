@@ -23,11 +23,12 @@ const CREDITS = [
   ['Porsche 911 GT3', 'ChevroletSS', '78d5c47ab2554c2592b7e499179a0792'],
   ['Ferrari F40', 'Black Snow', '52a66c41cfcd4f999fb1b1c49bf24d70'],
   ['Rolls Royce Ghost', 'kurojishi', '1f614e803fc24946b83bdc2dd9926d62'],
-  ['2023 Ducati Panigale Superleggera V4', 'zenno', 'bca0c341d5cf4fb894618f2b38f7c10b'],
+  ['Kawasaki Ninja H2 2020', 'DR1KING100K', '0ed1b0cc65de4225a7eac76f02d6bc30'],
+  ['2019 Mercedes-Benz Sprinter', 'tonielpro520', '5788a290ddb5483fbbd5831aeef829a1'],
 ];
 const names = SERVICES.map((s) => s.name);
 const ticker = (hidden) => `<ul${hidden ? ' aria-hidden="true"' : ''}>${names.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
-const CARRY_CARS = ['pagani', 'ghost', 'bike', 'van'];
+const CARRY_CARS = ['pagani', 'ghost', 'ninja', 'sprinter'];
 const credit = `<a class="seb" href="https://www.stackendbox.com/" target="_blank" rel="noopener">
   <img src="/stackendbox.png" width="192" height="192" alt="" loading="lazy"><span><small>Developed by</small><strong>StackendBox</strong></span></a>`;
 
@@ -202,8 +203,8 @@ const SCENES = {
   crown: { yaw: -1.0, car: 'ghost', fx: ['scan'], speed: 2 },
   tyre: { yaw: -1.45, car: 'porsche', fx: ['wheels'], dist: 15, speed: 0 },
   dune: { yaw: -1.45, car: 'porsche', loop: 1, speed: 0, fx: ['sand'], h: 6.5, dist: 31, park: 1 },
-  bike: { yaw: -1.25, car: 'bike', fx: ['straps'], speed: 6, dist: 17, h: 4.6 },
-  truck: { yaw: -1.2, car: 'van', speed: 4, dist: 22, h: 5 },
+  bike: { yaw: -1.25, car: 'ninja', fx: ['straps'], speed: 6, dist: 17, h: 4.6 },
+  truck: { yaw: -1.2, car: 'sprinter', speed: 4, dist: 22, h: 5 },
   check: { yaw: -1.57, fx: ['scan', 'pin'], speed: 3, dist: 25 },
   bed: { yaw: -1.5, car: 'ferrari', loop: 1, speed: 0, fx: ['bed'], dist: 31, h: 4, park: 1 },
   box: { yaw: -0.95, car: 'ghost', fx: ['box'], speed: 4, dist: 20, h: 5 },

@@ -12,9 +12,11 @@ export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, ho
 
 export async function createWorld(canvas, { reduced = false, onReady, labels = [] } = {}) {
   const lowEnd = Math.min(innerWidth, innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const small = () => innerWidth < 1024;
-  let ratio = Math.min(devicePixelRatio, lowEnd ? 1.25 : 1.5), slow = 0;
+  // Draw at no less than 1.5x so thin lines and panel edges stay smooth on ordinary screens.
+  const wanted = () => Math.min(1.5, Math.max(1, devicePixelRatio));
+  let ratio = wanted(), slow = 0;
   renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
@@ -36,32 +38,53 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     transparent: true, depthWrite: false, uniforms: { travel, time },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: `uniform float travel; uniform float time; varying vec3 w;
-      float grid(vec2 p, float s){ vec2 g = abs(fract(p / s - 0.5) - 0.5) / fwidth(p / s); return 1.0 - min(min(g.x, g.y), 1.0); }
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+1.0), f.x), f.y); }
+      // a line of half-width h at distance d, smoothed over the size of one pixel
+      float line(float d, float h){ float a = fwidth(d) * 1.4; return 1.0 - smoothstep(h - a, h + a, d); }
       void main(){
         vec2 p = vec2(w.x, w.z + travel); float d = length(w.xz);
-        float g = grid(p, 2.0) * 0.28 + grid(p, 10.0) * 0.55;
-        float lane = step(abs(abs(w.x) - 3.6), 0.05) + step(abs(w.x - 7.4), 0.04) * step(0.5, fract(p.y / 5.0)) + step(abs(w.x + 7.4), 0.04) * step(0.5, fract(p.y / 5.0));
-        float ripple = smoothstep(0.35, 0.0, abs(d - mod(time * 7.0, 46.0))) * (1.0 - mod(time * 7.0, 46.0) / 46.0);
-        float fade = smoothstep(62.0, 8.0, d);
-        vec3 c = vec3(0.22, 0.66, 1.0) * (g + ripple * 0.8) + vec3(1.0, 0.75, 0.42) * lane * 0.85;
-        gl_FragColor = vec4(c, clamp((g + lane + ripple) * fade, 0.0, 0.85)); }`,
+        float detail = noise(p * 6.0) * 0.55 + noise(p * 1.3) * 0.45;
+        float wet = smoothstep(0.35, 0.8, noise(p * 0.22));
+        vec3 c = vec3(0.012, 0.022, 0.036) * (0.75 + detail * 0.5);
+        c += vec3(0.05, 0.17, 0.3) * wet * exp(-d * 0.07);
+        float streak = exp(-pow((abs(w.x) - 5.4) * 0.8, 2.0)) * (0.4 + 0.6 * noise(vec2(w.x * 3.0, p.y * 0.12)));
+        c += mix(vec3(0.05, 0.2, 0.36), vec3(0.3, 0.18, 0.06), step(0.0, w.x)) * streak * 0.55;
+        c += vec3(0.1, 0.32, 0.55) * exp(-d * d * 0.018) * 0.55;
+        float dash = smoothstep(0.0, 0.06, fract(p.y / 6.0)) * (1.0 - smoothstep(0.5, 0.56, fract(p.y / 6.0)));
+        float lanes = line(abs(abs(w.x) - 3.7), 0.055) + line(abs(abs(w.x) - 7.6), 0.045) * dash;
+        c += vec3(1.0, 0.74, 0.38) * lanes * 0.85;
+        vec2 g = abs(fract(p / 8.0 - 0.5) - 0.5) * 8.0;
+        c += vec3(0.1, 0.45, 0.8) * (line(g.x, 0.012) + line(g.y, 0.012)) * 0.2 * smoothstep(40.0, 6.0, d);
+        float r = mod(time * 6.0, 40.0);
+        c += vec3(0.2, 0.65, 1.0) * exp(-pow((d - r) * 2.2, 2.0)) * (1.0 - r / 40.0) * 0.3;
+        gl_FragColor = vec4(c, smoothstep(75.0, 20.0, d)); }`,
   }), 0);
   scene.add(ground);
   scene.add(flat(30, 30, new THREE.MeshBasicMaterial({ map: glowTexture('rgba(38,120,200,.42)'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), -0.03));
 
   // ---------- City of light on both sides, and rising data motes ----------
   const city = new THREE.Group(); scene.add(city);
-  const unit = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
-  const cityMat = lineMat('#2b78b8', 0.42);
   let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  for (let i = 0; i < 90; i++) {
-    const b = new THREE.LineSegments(unit, cityMat), w = 1.4 + rnd() * 3, h = 2 + rnd() * rnd() * 18;
-    b.scale.set(w, h, w); b.position.set((i % 2 ? 1 : -1) * (15 + rnd() * 34), h / 2, -70 + rnd() * 140); city.add(b);
+  function windows(tint) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const x = c.getContext('2d');
+    const g = x.createLinearGradient(0, 0, 256, 1024); g.addColorStop(0, '#0d2038'); g.addColorStop(1, '#040a14'); x.fillStyle = g; x.fillRect(0, 0, 256, 1024);
+    for (let row = 6; row < 1020; row += 16) { x.fillStyle = 'rgba(90,150,210,.16)'; x.fillRect(0, row + 12, 256, 1); for (let col = 8; col < 248; col += 20) if (rnd() > 0.66) { x.fillStyle = rnd() > 0.8 ? '#ffd08a' : tint; x.globalAlpha = 0.25 + rnd() * 0.75; x.fillRect(col, row, 13, 7); x.globalAlpha = 1; } }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }
+  const facades = ['#7fd4ff', '#bfe6ff', '#4fb2f0'].map((t) => new THREE.MeshBasicMaterial({ map: windows(t), toneMapped: false }));
+  const cap = new THREE.MeshBasicMaterial({ color: '#0a1626' });
+  const unit = new THREE.BoxGeometry(1, 1, 1), crown = new THREE.CylinderGeometry(0.02, 0.5, 1, 4);
+  for (let i = 0; i < 70; i++) {
+    const w = 2 + rnd() * 3, h = 4 + rnd() * rnd() * 24, f = facades[i % 3];
+    const b = new THREE.Group(); const tower = new THREE.Mesh(unit, [f, f, cap, cap, f, f]); tower.scale.set(w, h, w); tower.position.y = h / 2; b.add(tower);
+    if (i % 4 === 0) { const top = new THREE.Mesh(crown, cap); top.scale.set(w * 1.35, h * 0.22, w * 1.35); top.position.y = h * 1.11; top.rotation.y = Math.PI / 4; b.add(top); }
+    b.position.set((i % 2 ? 1 : -1) * (21 + rnd() * 38), 0, -75 + rnd() * 150); city.add(b);
   }
   const N = small() ? 350 : 900, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) pos.set([(rnd() - 0.5) * 44, rnd() * 13, (rnd() - 0.5) * 60], i * 3);
   const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: '#8fdcff', size: 0.06, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: '#8fdcff', size: 0.13, map: glowTexture('rgba(255,255,255,1)'), alphaTest: 0.02, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
   scene.add(motes);
 
   // ---------- Effects, one group each, faded in and out by weight ----------
@@ -88,7 +111,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const beacon = addFx('beacon');
   const cones = [0, Math.PI].map((a, i) => {
     const g = new THREE.ConeGeometry(2.2, 11, 32, 1, true); g.translate(0, -5.5, 0); g.rotateZ(Math.PI / 2);
-    const m = new THREE.Mesh(g, glow(i ? RED : GOLD, 0.07)); m.position.set(0, 4.45, 3.1); m.rotation.y = a; beacon.add(m); return m;
+    const m = new THREE.Mesh(g, glow(i ? RED : GOLD, 0.028)); m.position.set(0, 4.45, 3.1); m.rotation.y = a; beacon.add(m); return m;
   });
   const waves = [0, 1, 2].map(() => ring(beacon, 1, RED, 0.8, 0.06, Math.PI * 2, 0.04));
   const pulse = addFx('pulse');
@@ -156,7 +179,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,196,120,1)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); orb.position.set(-30, 12, -45); orb.scale.setScalar(22); desert.add(orb);
   const grainPos = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) grainPos.set([(rnd() - 0.5) * 30, rnd() * 2.6, (rnd() - 0.5) * 34], i * 3);
   const grainGeo = new THREE.BufferGeometry(); grainGeo.setAttribute('position', new THREE.BufferAttribute(grainPos, 3));
-  desert.add(new THREE.Points(grainGeo, new THREE.PointsMaterial({ color: '#ffd9a0', size: 0.07, transparent: true, opacity: 0.8, depthWrite: false })));
+  desert.add(new THREE.Points(grainGeo, new THREE.PointsMaterial({ color: '#ffd9a0', size: 0.14, map: glowTexture('rgba(255,255,255,1)'), transparent: true, opacity: 0.8, depthWrite: false })));
   // Motorcycle: ratchet straps pulled tight from the deck to the bike.
   const straps = addFx('straps');
   for (const [x, z] of [[-1.1, -1.55], [1.1, -1.55], [-1.1, -3.6], [1.1, -3.6]]) {
@@ -185,14 +208,6 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const edges = hologramEdges(truck, scan);
   const cars = { pagani: first };
   const carEdges = { pagani: hologramEdges(first, carScan) };
-  function makeVan() {
-    const g = new THREE.Group(), body = new THREE.MeshPhysicalMaterial({ color: '#1f6fb5', metalness: 0.5, roughness: 0.3, clearcoat: 1 }), dark = solid('#0a0d12', { metalness: 0.8, roughness: 0.15 });
-    const side = new THREE.Shape(); side.moveTo(-2.3, 0.55); side.lineTo(2.3, 0.55); side.lineTo(2.35, 1.25); side.quadraticCurveTo(2.2, 1.45, 1.75, 1.55); side.lineTo(1.25, 2.3); side.lineTo(-2.3, 2.3); side.closePath();
-    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: 1.8, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 3 }), body); hull.rotation.y = -Math.PI / 2; hull.position.x = 0.9; g.add(hull);
-    const glassBand = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.5, 0.8), dark); glassBand.position.set(0, 1.86, 1.0); g.add(glassBand);
-    for (const x of [-0.95, 0.95]) for (const z of [-1.5, 1.55]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 28), solid('#0b0c0e', { roughness: 0.9 })); w.rotation.z = Math.PI / 2; w.position.set(x, 0.42, z); g.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 20), solid('#c9ced6', { metalness: 1, roughness: 0.25 })); hub.rotation.z = Math.PI / 2; hub.position.copy(w.position); g.add(hub); }
-    return g;
-  }
   const zOff = rig.position.z;
   const rear = new THREE.Box3().setFromObject(rig).min.z - zOff;
   for (const x of [-0.95, 0.95]) {
@@ -205,7 +220,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const pending = {};
   function need(name) {
     if (cars[name] || pending[name]) return;
-    pending[name] = (name === 'van' ? Promise.resolve(makeVan()) : loadCar(name, carScan)).then((c) => {
+    pending[name] = loadCar(name, carScan).then((c) => {
       c.rotation.x = pitch; c.visible = false; bed.add(c); cars[name] = c; carEdges[name] = hologramEdges(c, carScan);
       if (reduced) draw(0.016, 4);
     }).catch(() => { delete pending[name]; });
@@ -332,8 +347,8 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const loop = (ms) => {
     raf = 0; const gap = last ? (ms - last) / 1000 : 0.016; last = ms;
     // If frames run slow, render fewer pixels instead of stuttering.
-    slow = gap > 0.028 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 45 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.2); renderer.setPixelRatio(ratio); resize(); slow = 0; }
+    slow = gap > 0.04 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 90 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); renderer.setPixelRatio(ratio); resize(); slow = 0; }
     draw(Math.min(0.05, gap), ms / 1000); queue();
   };
   const queue = () => { if (alive && !raf && !document.hidden && !reduced) raf = requestAnimationFrame(loop); };
