@@ -55,6 +55,7 @@ $('#app').innerHTML = `
     <div class="stage-fallback"><img class="photo" src="/shots/highway.webp" alt="A flatbed recovery truck carrying a red hypercar"></div>
     <p class="loading" role="status"><span>Preparing the vehicle</span><i></i></p>
     <p class="turn" aria-hidden="true">Drag to turn</p>
+    <button class="holo-toggle" type="button" aria-pressed="false"><i></i>Hologram view</button>
   </div>
   <div class="hero-copy">
     <p class="pickup">${esc(HERO.pickup)}</p>
@@ -223,9 +224,14 @@ if (!reduced) {
 /* ---------- 3D stages (loaded after the text is on screen) ---------- */
 const stage = $('.hero .stage'), garage = $('.garage-stage');
 const stages = import('./hologram.js').then(({ createStage }) => {
-  const hero = createStage($('canvas', stage), { kind: 'rig', reduced });
+  const hero = createStage($('canvas', stage), { kind: 'rig', reduced, onPhase: (on) => stage.classList.toggle('holo', on) });
   if (!hero) throw new Error('no webgl');
   hero.load.then(() => stage.classList.add('live')).catch((err) => { console.error(err); stage.classList.add('no-gl'); });
+  const toggle = $('.holo-toggle');
+  toggle.addEventListener('click', () => {
+    const on = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', on); hero.setHologram(on);
+  });
   if (!reduced) ScrollTrigger.create({ trigger: '.hero', start: 'top top', end: 'bottom top', onUpdate: (t) => hero.setPull(t.progress) });
   return createStage;
 });
@@ -326,7 +332,7 @@ else {
     .to(boot, { clipPath: 'inset(0 0 100% 0)', duration: 0.9, delay: 0.7, ease: 'expo.inOut', onComplete: () => boot.remove() })
     .from('h1 .w > span', { yPercent: 115, rotate: 6, duration: 1.1, stagger: 0.07, ease: 'expo.out' }, '-=0.45')
     .from('h1', { fontStretch: '62%', duration: 1.8, ease: 'expo.out' }, '<')
-    .from('.pickup, .arrival, .desc, .hero-copy .actions, .turn', { autoAlpha: 0, x: -34, duration: 0.8, stagger: 0.09, ease: 'power3.out' }, '<0.25')
+    .from('.pickup, .arrival, .desc, .hero-copy .actions, .turn, .holo-toggle', { autoAlpha: 0, x: -34, duration: 0.8, stagger: 0.09, ease: 'power3.out' }, '<0.25')
     .from('.ribbon', { xPercent: (i) => (i ? -60 : 60), autoAlpha: 0, duration: 1.4, ease: 'expo.out' }, '<');
 
   const mm = gsap.matchMedia();

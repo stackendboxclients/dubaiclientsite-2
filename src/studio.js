@@ -16,7 +16,33 @@ export const createScan = () => ({
   uScan: { value: 20 },      // everything behind this plane (world z') is real
   uBand: { value: -40 },     // a thin light band that keeps passing over the vehicle
   uAxis: { value: new THREE.Vector3(0, 0, 1) },
+  uTime: { value: 0 },
 });
+
+// Glowing feature lines that exist only on the not-yet-materialised side of the scan.
+export function hologramEdges(root, scan) {
+  const mat = new THREE.LineBasicMaterial({ color: '#9fe9ff', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, scan);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvScanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; uniform float uScan; uniform float uTime; uniform vec3 uAxis;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        if (dot(vScanW, uAxis) <= uScan) discard;
+        gl_FragColor.a *= 0.75 + 0.25 * sin(vScanW.y * 11.0 - uTime * 5.0);`);
+  };
+  mat.customProgramCacheKey = () => 'holo-edges';
+  const meshes = [], lines = [], shared = new Map();
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  for (const m of meshes) {
+    if (!shared.has(m.geometry)) shared.set(m.geometry, new THREE.EdgesGeometry(m.geometry, 32));
+    const l = new THREE.LineSegments(shared.get(m.geometry), mat);
+    l.renderOrder = 2; l.raycast = () => {}; m.add(l); lines.push(l);
+  }
+  return { show: (v) => lines.forEach((l) => { l.visible = v; }), dispose: () => { shared.forEach((g) => g.dispose()); mat.dispose(); } };
+}
 
 function patch(mat, scan) {
   mat.onBeforeCompile = (sh) => {
@@ -25,7 +51,7 @@ function patch(mat, scan) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vScanW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvScanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; uniform float uScan; uniform float uBand; uniform vec3 uAxis;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; uniform float uScan; uniform float uBand; uniform float uTime; uniform vec3 uAxis;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         float s = dot(vScanW, uAxis);
         vec3 ice = vec3(0.50, 0.86, 1.0);
@@ -33,7 +59,10 @@ function patch(mat, scan) {
           float rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.0);
           vec3 g3 = abs(fract(vScanW * 9.0) - 0.5);
           float grid = max(max(smoothstep(0.455, 0.5, g3.y), smoothstep(0.47, 0.5, g3.z) * 0.6), smoothstep(0.47, 0.5, g3.x) * 0.4);
-          gl_FragColor = vec4(vec3(0.035, 0.11, 0.18) + ice * (rim * 1.7 + grid * 1.1), 1.0);
+          float lines = 0.5 + 0.5 * step(0.45, fract(vScanW.y * 17.0 - uTime * 1.4));
+          float sweep = pow(0.5 + 0.5 * sin(vScanW.y * 2.4 - uTime * 2.6), 14.0);
+          vec3 holo = vec3(0.012, 0.15, 0.27) * lines + vec3(0.30, 0.82, 1.0) * (rim * 1.25 + grid * 0.55 + sweep * 0.45);
+          gl_FragColor = vec4(holo, 1.0);
         }
         float edge = exp(-abs(s - uScan) * 22.0) + exp(-abs(s - uBand) * 16.0) * 0.35;
         gl_FragColor.rgb += ice * edge;`);

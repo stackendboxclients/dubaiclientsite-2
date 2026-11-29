@@ -1,8 +1,8 @@
 // Interactive 3D stage used by the hero (the recovery rig) and the showroom (single cars).
 import * as THREE from 'three';
-import { buildRig, loadCar, createScan, studioEnvironment, glowTexture, flat, contactShadow } from './studio.js';
+import { buildRig, loadCar, createScan, hologramEdges, studioEnvironment, glowTexture, flat, contactShadow } from './studio.js';
 
-export function createStage(canvas, { kind = 'rig', car = 'pagani', reduced = false, onProgress } = {}) {
+export function createStage(canvas, { kind = 'rig', car = 'pagani', reduced = false, onProgress, onPhase } = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' }); }
   catch { return null; }
@@ -30,13 +30,15 @@ export function createStage(canvas, { kind = 'rig', car = 'pagani', reduced = fa
 
   const scan = createScan();
   const turntable = new THREE.Group(); scene.add(turntable);
-  let current = null, ready = false;
+  let current = null, edges = null, ready = false, hold = false, mix = 0, wasHolo = null;
   const startZ = kind === 'rig' ? -7 : -3.2, endZ = -startZ;
   let intro = reduced ? 1 : 0, introStarted = false, t0 = 0;
 
   async function setCar(name) {
     const model = kind === 'rig' ? await buildRig(scan, name, onProgress) : await loadCar(name, scan);
     if (current) turntable.remove(current);
+    edges?.dispose();
+    edges = hologramEdges(model, scan);
     current = model; turntable.add(model); ready = true;
     intro = reduced ? 1 : 0; introStarted = false; resize(); if (reduced) draw(0, 0); else queue();
   }
@@ -46,13 +48,23 @@ export function createStage(canvas, { kind = 'rig', car = 'pagani', reduced = fa
   function draw(dt, t) {
     if (!ready) return;
     if (!introStarted) { introStarted = true; t0 = t; }
-    if (!reduced) intro = Math.min(1, Math.max(0, (t - t0 - 0.6) / 3.2));
+    // Full hologram is held long enough to be seen, then the vehicle materialises.
+    const wait = kind === 'rig' ? 3.2 : 1.1;
+    if (!reduced) intro = Math.min(1, Math.max(0, (t - t0 - wait) / 2.8));
+    mix = reduced ? (hold ? 1 : 0) : Math.min(1, Math.max(0, mix + (hold ? dt : -dt) / 1.1));
     const e = intro * intro * (3 - 2 * intro);
     // The scan runs along the vehicle's own length whatever way the turntable faces.
     scan.uAxis.value.set(Math.sin(yaw), 0, Math.cos(yaw));
-    scan.uScan.value = intro >= 1 ? 99 : startZ + (endZ - startZ) * e;
-    const cycle = (t - t0) % 9;
-    scan.uBand.value = !reduced && intro >= 1 && cycle > 5.5 ? startZ + (cycle - 5.5) / 3.5 * (endZ - startZ) : -99;
+    // Every so often the hologram returns across the whole vehicle for a moment.
+    const cycle = (t - t0) % 13;
+    const pulse = !reduced && intro >= 1 && t - t0 > 12 && cycle > 8 ? Math.sin(Math.min(1, (cycle - 8) / 5) * Math.PI) : 0;
+    const k = Math.max(mix, Math.min(1, pulse * 1.6));
+    const real = e * (1 - k * k * (3 - 2 * k));
+    scan.uScan.value = real >= 0.999 ? 99 : startZ + (endZ - startZ) * real;
+    scan.uBand.value = -99;
+    scan.uTime.value = reduced ? 1 : t;
+    const holo = real < 0.999;
+    if (holo !== wasHolo) { wasHolo = holo; edges.show(holo); onPhase?.(holo); }
     // The truck sways around its best three-quarter angle; single cars turn all the way round.
     if (!drag && !reduced) { yaw += dt * (kind === 'rig' ? Math.cos((t - t0) * 0.22) * 0.075 : 0.22) + vel; vel *= 0.92; }
     turntable.rotation.y = yaw;
@@ -93,5 +105,5 @@ export function createStage(canvas, { kind = 'rig', car = 'pagani', reduced = fa
   addEventListener('pointermove', (e) => { px = e.clientX / innerWidth - 0.5; py = e.clientY / innerHeight - 0.5; }, { passive: true });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); stop(); canvas.parentElement.classList.add('no-gl'); });
 
-  return { load: setCar(car), setCar, setPull: (v) => { pull = v; } };
+  return { load: setCar(car), setCar, setPull: (v) => { pull = v; }, setHologram: (v) => { hold = v; if (reduced) draw(0, 0); } };
 }

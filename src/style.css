@@ -244,6 +244,17 @@ h3 { font-weight: 520; }
 @keyframes ping { from { box-shadow: 0 0 0 0 rgb(192 20 31 / .8); } to { box-shadow: 0 0 0 16px transparent; } }
 .desc { color: var(--mist); font-size: .95rem; max-width: 64ch; justify-self: end; }
 
+.stage canvas { transition: opacity .8s, filter .9s; }
+.stage.holo canvas { filter: drop-shadow(0 0 7px rgb(80 200 255 / .75)) drop-shadow(0 0 30px rgb(40 140 255 / .45)); }
+.stage::after { content: ''; position: absolute; left: 38%; right: 8%; top: 42%; height: 34%; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .9s;
+  background: linear-gradient(to top, rgb(60 180 255 / .3), transparent); clip-path: polygon(34% 100%, 66% 100%, 100% 0, 0 0); filter: blur(18px); }
+.stage.holo::after { opacity: 1; animation: flicker 3s steps(14) infinite; }
+@keyframes flicker { 50% { opacity: .6; } }
+.holo-toggle { position: absolute; z-index: 2; right: 7%; top: 164px; display: none; align-items: center; gap: 10px; min-height: 44px; padding: 0 18px; border: 1px solid rgb(150 220 255 / .35); border-radius: 4px; background: rgb(5 6 8 / .7); font-size: .85rem; font-weight: 700; }
+.live .holo-toggle { display: inline-flex; }
+.holo-toggle i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #9fe9ff; }
+.holo-toggle[aria-pressed='true'] { border-color: #9fe9ff; } .holo-toggle[aria-pressed='true'] i { background: #9fe9ff; box-shadow: 0 0 12px #9fe9ff; }
+
 /* Showroom */
 .garage { overflow: clip; background: radial-gradient(70% 55% at 50% 55%, #1c232d, #050608 75%); }
 .garage-stage { position: relative; height: min(70svh, 680px); min-height: 360px; isolation: isolate; }
@@ -358,7 +369,9 @@ h3 { font-weight: 520; }
   .stage canvas { left: 0; width: 100%; height: 100%; top: 0; }
   .stage .stage-fallback { mask-image: none; }
   .loading { right: auto; left: 50%; translate: -50% 0; }
-  .turn { top: auto; bottom: 4px; }
+  .turn { display: none; }
+  .holo-toggle { top: auto; bottom: 6px; right: var(--gutter); }
+  .stage::after { left: 12%; right: 12%; top: 46%; }
   .hero-copy { min-height: 0; padding: 14px calc(var(--gutter) + 22px) 20px var(--gutter); gap: 16px; }
   .pickup { margin: 0; }
   .hero-foot { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-right: 0; }
