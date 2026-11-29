@@ -16,6 +16,8 @@ const ICONS = {
   box: 'M6 20l26-12 26 12v26L32 58 6 46zM6 20l26 12 26-12M32 32v26',
   hook: 'M32 4v24M28 28h8v8c10 2 13 20-2 22-12 1-18-8-14-16l8 5',
   car: 'M5 44V32l9-3 9-12h20l11 12 6 3v12h-6M15 44a6 6 0 1 0 12 0 6 6 0 1 0-12 0M39 44a6 6 0 1 0 12 0 6 6 0 1 0-12 0M27 44h12',
+  bed: 'M6 22h14l32 24h6M6 22v14M20 46a5 5 0 1 0 10 0 5 5 0 1 0-10 0M44 54h16',
+  pin: 'M32 58C20 44 14 34 14 25a18 18 0 0 1 36 0c0 9-6 19-18 33zM25 25a7 7 0 1 0 14 0 7 7 0 1 0-14 0',
   beacon: 'M16 46V34a16 16 0 0 1 32 0v12M10 46h44v10H10zM32 8v-5M52 16l5-5M12 16l-5-5M32 28v10',
   ramp: 'M4 10h56M4 10v46M60 10v22M4 56h14l42-24M24 40l5-9 13-6 7 5-3 6',
   wheel: 'M10 32a22 22 0 1 0 44 0 22 22 0 1 0-44 0M14 14l36 36M50 14L14 50',
@@ -30,3 +32,6 @@ export const icon = (name, cls = '') =>
 
 
 export const hookSvg = `<svg viewBox="0 0 34 56" aria-hidden="true"><defs><linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#5a5f66"/><stop offset=".45" stop-color="#f4f6f8"/><stop offset=".7" stop-color="#9aa1aa"/><stop offset="1" stop-color="#3d4147"/></linearGradient></defs><rect x="11" y="0" width="12" height="13" rx="3" fill="url(#steel)"/><circle cx="17" cy="16" r="4.5" fill="none" stroke="url(#steel)" stroke-width="3.5"/><path d="M17 21v9c13 3 15 22-1 22-9 0-14-8-11-15l7 4" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round"/></svg>`;
+
+// Brand mark: a tow hook inside a hexagonal wheel nut.
+export const logo = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3b0"/><stop offset="1" stop-color="#c58f3f"/></linearGradient></defs><path d="M32 2 58 17v30L32 62 6 47V17z" fill="#071426" stroke="url(#lg)" stroke-width="3.5" stroke-linejoin="round"/><path d="M12 46q20-9 40 0" fill="none" stroke="#8fdcff" stroke-width="2" opacity=".8"/><path d="M32 12v16M26 28h12v6c10 3 11 19-5 19-9 0-14-7-11-14l8 4" fill="none" stroke="url(#lg)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

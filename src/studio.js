@@ -17,6 +17,8 @@ export const createScan = () => ({
   uBand: { value: -40 },     // a thin light band that keeps passing over the vehicle
   uAxis: { value: new THREE.Vector3(0, 0, 1) },
   uTime: { value: 0 },
+  uDent: { value: 0 },                        // crumple strength for accident scenes
+  uDentAt: { value: new THREE.Vector3() },    // world position of the damaged corner
 });
 
 // Glowing feature lines that exist only on the not-yet-materialised side of the scan.
@@ -48,10 +50,20 @@ function patch(mat, scan) {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, scan);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvScanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; varying float vHurt; uniform float uDent; uniform vec3 uDentAt;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 sw = modelMatrix * vec4(transformed, 1.0);
+        vHurt = uDent * smoothstep(1.75, 0.15, distance(sw.xyz, uDentAt));
+        if (vHurt > 0.001) {
+          vec3 q = sw.xyz * 7.0;
+          vec3 n = vec3(sin(q.y * 1.7 + q.z), sin(q.z * 2.3 + q.x * 1.3), sin(q.x * 1.9 + q.y * 2.1));
+          sw.xyz += n * vHurt * 0.13 + (uDentAt - sw.xyz) * vHurt * 0.34 - vec3(0.0, vHurt * 0.12, 0.0);
+          mvPosition = viewMatrix * sw;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+        vScanW = sw.xyz;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; uniform float uScan; uniform float uBand; uniform float uTime; uniform vec3 uAxis;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; varying float vHurt; uniform float uScan; uniform float uBand; uniform float uTime; uniform vec3 uAxis;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
         float s = dot(vScanW, uAxis);
         vec3 ice = vec3(0.50, 0.86, 1.0);
@@ -63,6 +75,10 @@ function patch(mat, scan) {
           float sweep = pow(0.5 + 0.5 * sin(vScanW.y * 2.4 - uTime * 2.6), 14.0);
           vec3 holo = vec3(0.012, 0.15, 0.27) * lines + vec3(0.30, 0.82, 1.0) * (rim * 1.25 + grid * 0.55 + sweep * 0.45);
           gl_FragColor = vec4(holo, 1.0);
+        }
+        if (vHurt > 0.001) {
+          float scrape = step(0.55, fract(sin(dot(floor(vScanW * 23.0), vec3(12.9, 78.2, 37.7))) * 43758.5));
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.035, 0.03, 0.028) + scrape * vec3(0.16, 0.15, 0.14), clamp(vHurt * 1.5, 0.0, 0.85));
         }
         float edge = exp(-abs(s - uScan) * 22.0) + exp(-abs(s - uBand) * 16.0) * 0.35;
         gl_FragColor.rgb += ice * edge;`);
@@ -113,7 +129,9 @@ export async function loadCar(name, scan) {
   const car = dress(await loadModel(name), LOOKS[name], scan);
   // Normalise: real-world length, wheels on y = 0, centred, nose towards +z.
   const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3());
-  const target = { pagani: 4.6, porsche: 4.55, ferrari: 4.45, ghost: 5.4 }[name] || 4.6;
+  const target = { pagani: 4.6, porsche: 4.55, ferrari: 4.45, ghost: 5.0, bike: 2.7 }[name] || 4.6;
+  let probe = new THREE.Box3().setFromObject(car).getSize(new THREE.Vector3());
+  if (probe.x > probe.z) { car.rotation.y = Math.PI / 2; car.updateMatrixWorld(true); }
   const k = target / Math.max(size.x, size.z);
   car.scale.multiplyScalar(k);
   box.setFromObject(car);
@@ -146,8 +164,8 @@ function truckWheel(width, scan) {
 }
 
 // Mercedes cab and chassis + flatbed deck + a car sitting on the deck.
-export async function buildRig(scan, carName = 'pagani', onProgress) {
-  const [cabRaw, deckRaw, car] = await Promise.all([loadModel('actros', onProgress), loadModel('deck'), loadCar(carName, scan)]);
+export async function buildRig(scan, carName = 'pagani', onProgress, carScan = scan) {
+  const [cabRaw, deckRaw, car] = await Promise.all([loadModel('actros', onProgress), loadModel('deck'), loadCar(carName, carScan)]);
   const rig = new THREE.Group();
   const cab = dress(cabRaw, LOOKS.actros, scan);
   cab.updateMatrixWorld(true);
@@ -206,7 +224,7 @@ export async function buildRig(scan, carName = 'pagani', onProgress) {
   const centre = new THREE.Box3().setFromObject(cab).union(new THREE.Box3().setFromObject(holder));
   const mz = (centre.min.z + centre.max.z) / 2;
   const root = new THREE.Group(); rig.position.z = -mz; root.add(rig);
-  root.userData = { rig, car, deckY: car.position.y, restZ: car.position.z, pitch: car.rotation.x };
+  root.userData = { rig, holder, car, deckY: car.position.y, restZ: car.position.z, pitch: car.rotation.x };
   return root;
 }
 

@@ -8,12 +8,14 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 const span = (p, a, b) => clamp((p - a) / (b - a));
 const smooth = (v) => v * v * (3 - 2 * v);
 
-export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1 };
+export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1, loop: 0 };
 
-export async function createWorld(canvas, { reduced = false, onReady, onPhase } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export async function createWorld(canvas, { reduced = false, onReady, labels = [] } = {}) {
+  const lowEnd = Math.min(innerWidth, innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowEnd, powerPreference: 'high-performance' });
   const small = () => innerWidth < 1024;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small() ? 1.4 : 1.6));
+  let ratio = Math.min(devicePixelRatio, lowEnd ? 1.25 : 1.5), slow = 0;
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#03060b');
@@ -25,6 +27,8 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   const time = { value: 0 };
   const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const lineMat = (color, opacity = 1) => new THREE.LineBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+
+  const solid = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0.2, ...extra });
 
   // ---------- Ground: a holographic road that streams past ----------
   const travel = { value: 0 };
@@ -84,7 +88,7 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   const beacon = addFx('beacon');
   const cones = [0, Math.PI].map((a, i) => {
     const g = new THREE.ConeGeometry(2.2, 11, 32, 1, true); g.translate(0, -5.5, 0); g.rotateZ(Math.PI / 2);
-    const m = new THREE.Mesh(g, glow(i ? RED : GOLD, 0.14)); m.position.set(0, 4.45, 3.1); m.rotation.y = a; beacon.add(m); return m;
+    const m = new THREE.Mesh(g, glow(i ? RED : GOLD, 0.07)); m.position.set(0, 4.45, 3.1); m.rotation.y = a; beacon.add(m); return m;
   });
   const waves = [0, 1, 2].map(() => ring(beacon, 1, RED, 0.8, 0.06, Math.PI * 2, 0.04));
   const pulse = addFx('pulse');
@@ -96,11 +100,16 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   for (let i = 0; i < dp.count; i++) { const x = dp.getX(i), y = dp.getY(i), k = clamp((Math.hypot(x * 1.4, y) - 8) / 16); dp.setZ(i, k * (Math.sin(x * 0.2 + Math.sin(y * 0.11) * 2) * 2.4 + Math.sin(y * 0.33) * 0.9) + 0.02); }
   const duneMesh = new THREE.Mesh(duneGeo, new THREE.MeshBasicMaterial({ color: '#e09a4a', wireframe: true, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false })); duneMesh.rotation.x = -Math.PI / 2; dunes.add(duneMesh);
   const ceiling = addFx('ceiling', scene);
+  addFx('bed');
   const frameGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(15, 7.4, 0.2));
   const beams = Array.from({ length: 11 }, (_, i) => { const l = new THREE.LineSegments(frameGeo, lineMat(i % 3 ? ICE : GOLD, 0.65)); l.position.set(0, 3.7, -30 + i * 6); ceiling.add(l); return l; });
   const box = addFx('box');
   const shell = new THREE.BoxGeometry(3, 2, 5.6);
-  const crate = new THREE.Mesh(shell, glow(ICE, 0.07)); crate.position.set(0, 2.35, -2.45); crate.add(new THREE.LineSegments(new THREE.EdgesGeometry(shell), lineMat(GOLD, 1))); box.add(crate);
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: '#bfe6ff', metalness: 0.1, roughness: 0.02, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 2.4 });
+  const crate = new THREE.Mesh(shell, glassMat); crate.position.set(0, 2.42, -2.55); box.add(crate);
+  for (const x of [-1.5, 1.5]) for (const y of [-1, 1]) { const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 5.6), solid('#e9eef4', { metalness: 1, roughness: 0.2 })); rail.position.set(x, y, 0); crate.add(rail); }
+  for (const x of [-1.5, 1.5]) for (const z of [-2.8, -0.9, 0.9, 2.8]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2, 0.08), solid('#e9eef4', { metalness: 1, roughness: 0.2 })); post.position.set(x, 0, z); crate.add(post); }
+  for (const z of [-2.8, 2.8]) for (const y of [-1, 1]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(3, 0.08, 0.08), solid('#e9eef4', { metalness: 1, roughness: 0.2 })); bar.position.set(0, y, z); crate.add(bar); }
   const stream = addFx('stream');
   const drops = Array.from({ length: 60 }, () => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), glow(GOLD, 0.95)); stream.add(m); return m; });
   const pin = addFx('pin');
@@ -109,14 +118,56 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   const tail = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.9, 24, 1, true), glow(GOLD, 0.22)); tail.rotation.x = Math.PI; tail.position.y = 2.2; drop.add(tail);
   const pinRings = [0, 1, 2].map(() => ring(drop, 1, GOLD, 0.9, 0.07, Math.PI * 2, 0.05));
   const routes = addFx('routes', scene);
-  const arcs = Array.from({ length: 9 }, (_, i) => {
-    const a = (i / 9) * Math.PI * 2 + 0.3, r = 14 + (i % 3) * 7;
+  const COUNT = labels.length || 10;
+  const arcs = Array.from({ length: COUNT }, (_, i) => {
+    const a = (i / COUNT) * Math.PI * 2 + 0.31, r = 11 + (i % 2) * 5.5;
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0.1, 0), new THREE.Vector3(Math.cos(a) * r * 0.5, 7 + (i % 3) * 2, Math.sin(a) * r * 0.5), new THREE.Vector3(Math.cos(a) * r, 0.1, Math.sin(a) * r));
     const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.035, 6), glow(i % 3 ? ICE : GOLD, 0.7)); routes.add(tube);
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), glow(GOLD)); routes.add(dot);
     const end = ring(routes, 0.6, GOLD, 0.9, 0.08, Math.PI * 2, 0.08); end.position.x = curve.v2.x; end.position.z = curve.v2.z;
     return { curve, dot, tube };
   });
+  // Accident: broken glass and parts scattered on the road.
+  const wreck = addFx('damage');
+  const shard = new THREE.TetrahedronGeometry(0.12);
+  for (let i = 0; i < 46; i++) { const m = new THREE.Mesh(shard, i % 3 ? solid('#9fd8ff', { metalness: 0.9, roughness: 0.15 }) : solid('#7a0d12')); m.position.set(Math.sin(i * 7.3) * 2.6, 0.06 + (i % 5) * 0.01, -11 + Math.cos(i * 3.1) * 2.2); m.rotation.set(i, i * 2, i * 3); m.scale.setScalar(0.35 + (i % 4) * 0.28); wreck.add(m); }
+  // Smoke from a damaged or broken-down car.
+  const smoke = addFx('smoke');
+  const puffMap = glowTexture('rgba(190,200,212,.85)');
+  const puffs = Array.from({ length: 22 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffMap, transparent: true, depthWrite: false })); smoke.add(s); return s; });
+  // Warning triangle and cones placed behind the stopped car.
+  const hazard = addFx('hazard');
+  const tri = new THREE.Shape(); tri.moveTo(-0.9, 0); tri.lineTo(0.9, 0); tri.lineTo(0, 1.55); tri.closePath();
+  const hole = new THREE.Path(); hole.moveTo(-0.55, 0.2); hole.lineTo(0, 1.15); hole.lineTo(0.55, 0.2); hole.closePath(); tri.holes.push(hole);
+  const triangle = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.08, bevelEnabled: false }), solid('#ff2a2a', { emissive: '#c40d0d', emissiveIntensity: 1.4 })); triangle.position.set(2.6, 0.02, -13.2); hazard.add(triangle);
+  for (const [x, z] of [[-2.4, -13.6], [-2.8, -11], [2.9, -10.4], [-2.2, -8.4]]) {
+    const cone = new THREE.Group(); cone.position.set(x, 0, z);
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.95, 24), solid('#ff6a13', { emissive: '#7a2500' })); body.position.y = 0.52; cone.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 0.16, 24), solid('#ffffff', { emissive: '#777777' })); band.position.y = 0.52; cone.add(band);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.06, 0.66), solid('#16181c')); foot.position.y = 0.04; cone.add(foot); hazard.add(cone);
+  }
+  // Desert: real sand with dunes, a low sun and blowing grains.
+  const desert = addFx('sand', scene);
+  const sandGeo = new THREE.PlaneGeometry(120, 120, 120, 120), sp = sandGeo.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i), k = clamp((Math.hypot(x * 1.2, y * 0.8) - 11) / 16); sp.setZ(i, k * (Math.sin(x * 0.16 + Math.sin(y * 0.09) * 2) * 2.8 + Math.sin(y * 0.27) * 1.2 + 1.2) + Math.sin(x * 3.1 + y * 1.4) * 0.025); }
+  sandGeo.computeVertexNormals();
+  const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ color: '#8f5626', roughness: 1, metalness: 0 })); sandMesh.rotation.x = -Math.PI / 2; sandMesh.position.y = 0.01; desert.add(sandMesh);
+  const sun = new THREE.DirectionalLight('#ffb060', 1.5); sun.position.set(-16, 7, -10); desert.add(sun);
+  const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,196,120,1)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); orb.position.set(-30, 12, -45); orb.scale.setScalar(22); desert.add(orb);
+  const grainPos = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) grainPos.set([(rnd() - 0.5) * 30, rnd() * 2.6, (rnd() - 0.5) * 34], i * 3);
+  const grainGeo = new THREE.BufferGeometry(); grainGeo.setAttribute('position', new THREE.BufferAttribute(grainPos, 3));
+  desert.add(new THREE.Points(grainGeo, new THREE.PointsMaterial({ color: '#ffd9a0', size: 0.07, transparent: true, opacity: 0.8, depthWrite: false })));
+  // Motorcycle: ratchet straps pulled tight from the deck to the bike.
+  const straps = addFx('straps');
+  for (const [x, z] of [[-1.1, -1.55], [1.1, -1.55], [-1.1, -3.6], [1.1, -3.6]]) {
+    const a = new THREE.Vector3(x, 1.45, z), b = new THREE.Vector3(x * 0.2, 2.2, z * 0.45 - 1.4);
+    const dir = b.clone().sub(a), band = new THREE.Mesh(new THREE.BoxGeometry(0.07, dir.length(), 0.025), solid('#ffb020', { emissive: '#a96300', emissiveIntensity: 1.2 }));
+    band.position.copy(a).add(dir.clone().multiplyScalar(0.5)); band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize()); straps.add(band);
+  }
+  // Basement: concrete pillars either side of the bay.
+  const pillars = addFx('pillars', scene);
+  for (let i = 0; i < 10; i++) { const x = (i % 2 ? 1 : -1) * 8.2, z = -24 + Math.floor(i / 2) * 11; const p = new THREE.Mesh(new THREE.BoxGeometry(1.1, 7, 1.1), solid('#4b5058', { roughness: 0.95 })); p.position.set(x, 3.5, z); pillars.add(p); const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.7, 1.14), solid('#e0a81c', { emissive: '#5a3f00' })); stripe.position.set(x, 1.1, z); pillars.add(stripe); }
+
   // Ramp and winch cable used while loading.
   const ramp = new THREE.Group(); stage.add(ramp);
   const winch = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat(GOLD, 1)); stage.add(winch);
@@ -124,13 +175,24 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   // ---------- The truck and the cars ----------
   const scan = createScan(), carScan = createScan();
   carScan.uTime = scan.uTime; carScan.uAxis = scan.uAxis;
-  const truck = await buildRig(scan, 'pagani');
-  const { rig, car: first, deckY, restZ, pitch } = truck.userData;
+  const truck = await buildRig(scan, 'pagani', undefined, carScan);
+  const { rig, holder, car: first, deckY, restZ, pitch } = truck.userData;
+  // The bed (deck and car) hinges behind the cab so it can be lowered to the ground.
+  const bed = new THREE.Group(), hinge = new THREE.Vector3(0, 1.0, 0.1); bed.position.copy(hinge); rig.add(bed);
+  for (const part of [holder, first]) { part.position.sub(hinge); bed.add(part); }
   stage.add(truck);
   truck.add(contactShadow(4.6, 12, 0.02, 0.85));
   const edges = hologramEdges(truck, scan);
   const cars = { pagani: first };
-  const carEdges = { pagani: hologramEdges(first, scan) };
+  const carEdges = { pagani: hologramEdges(first, carScan) };
+  function makeVan() {
+    const g = new THREE.Group(), body = new THREE.MeshPhysicalMaterial({ color: '#1f6fb5', metalness: 0.5, roughness: 0.3, clearcoat: 1 }), dark = solid('#0a0d12', { metalness: 0.8, roughness: 0.15 });
+    const side = new THREE.Shape(); side.moveTo(-2.3, 0.55); side.lineTo(2.3, 0.55); side.lineTo(2.35, 1.25); side.quadraticCurveTo(2.2, 1.45, 1.75, 1.55); side.lineTo(1.25, 2.3); side.lineTo(-2.3, 2.3); side.closePath();
+    const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: 1.8, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 3 }), body); hull.rotation.y = -Math.PI / 2; hull.position.x = 0.9; g.add(hull);
+    const glassBand = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.5, 0.8), dark); glassBand.position.set(0, 1.86, 1.0); g.add(glassBand);
+    for (const x of [-0.95, 0.95]) for (const z of [-1.5, 1.55]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 28), solid('#0b0c0e', { roughness: 0.9 })); w.rotation.z = Math.PI / 2; w.position.set(x, 0.42, z); g.add(w); const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 20), solid('#c9ced6', { metalness: 1, roughness: 0.25 })); hub.rotation.z = Math.PI / 2; hub.position.copy(w.position); g.add(hub); }
+    return g;
+  }
   const zOff = rig.position.z;
   const rear = new THREE.Box3().setFromObject(rig).min.z - zOff;
   for (const x of [-0.95, 0.95]) {
@@ -143,20 +205,23 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
   const pending = {};
   function need(name) {
     if (cars[name] || pending[name]) return;
-    pending[name] = loadCar(name, scan).then((c) => {
-      c.rotation.x = pitch; c.visible = false; rig.add(c); cars[name] = c; carEdges[name] = hologramEdges(c, scan);
+    pending[name] = (name === 'van' ? Promise.resolve(makeVan()) : loadCar(name, carScan)).then((c) => {
+      c.rotation.x = pitch; c.visible = false; bed.add(c); cars[name] = c; carEdges[name] = hologramEdges(c, carScan);
       if (reduced) draw(0.016, 4);
     }).catch(() => { delete pending[name]; });
   }
 
   // ---------- State, loop ----------
   const target = { ...DEFAULT }, now = { ...DEFAULT, holo: 1, dist: 30, yaw: -2.2 };
-  let shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
+  let loadClock = 0, shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
   function draw(dt, t) {
     if (t0 === null) t0 = t;
     const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2);
     for (const n of ['yaw', 'dist', 'h', 'look', 'x', 'y', 'holo', 'speed', 'dim']) now[n] += (target[n] - now[n]) * k;
-    now.load += (target.load - now.load) * (reduced ? 1 : 1 - Math.exp(-dt * 7));
+    // Looping scenes winch the car aboard again and again on their own.
+    let wantLoad = target.load;
+    if (target.loop && !reduced) { loadClock += dt; const p = (loadClock % 7.5) / 7.5; wantLoad = 0.38 + 0.62 * smooth(clamp((p - 0.1) / 0.7)); if (p < 0.03) now.load = 0.38; } else loadClock = 0;
+    now.load += (wantLoad - now.load) * (reduced ? 1 : 1 - Math.exp(-dt * 7));
     time.value = t; scan.uTime.value = t;
     travel.value += reduced ? 0 : dt * now.speed * 3;
     renderer.toneMappingExposure = 1.05 * now.dim;
@@ -176,7 +241,7 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
     scan.uScan.value = real >= 0.995 ? 99 : -7.5 + 15 * real;
     scan.uBand.value = -99;
     const holo = real < 0.995;
-    if (holo !== wasHolo) { wasHolo = holo; onPhase?.(holo); }
+    wasHolo = holo;
     edges.show(holo); Object.values(carEdges).forEach((e) => e.show(holo));
 
     // Loading: approach on the ground, climb the ramp, slide to the securing position.
@@ -186,7 +251,16 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
     if (L < 0.34) { z = THREE.MathUtils.lerp(foot - 5.5, foot - 1.4, smooth(L / 0.34)); y = 0.02; rx = 0; }
     else if (L < 0.68) { const s = (L - 0.34) / 0.34; z = THREE.MathUtils.lerp(foot - 1.4, top, s); y = THREE.MathUtils.lerp(0.02, deckY, smooth(s)); rx = -Math.sin(s * Math.PI) * 0.22; }
     else { const s = smooth((L - 0.68) / 0.32); z = THREE.MathUtils.lerp(top, restZ, s); y = deckY; rx = pitch * s; }
-    car.position.set(0, y, z); car.rotation.x = rx;
+    car.rotation.x = rx;
+    // Lowered bed: the deck tips back until its tail reaches the road.
+    const low = fx.bed.userData.w;
+    bed.rotation.x = -0.115 * low;
+    if (low > 0.01) y = L < 0.68 ? Math.max(0.02, y - low * 0.55) : y;
+    // Sunk in sand until the winch pulls it free.
+    const stuck = fx.sand.userData.w * (1 - clamp((L - 0.4) / 0.25));
+    const damaged = fx.damage.userData.w;
+    car.position.set(-hinge.x, y - stuck * 0.38 - (L >= 0.34 ? hinge.y : hinge.y), z - hinge.z);
+    car.rotation.z = stuck * 0.16 + damaged * 0.045;
     const loading = L < 0.985;
     ramp.visible = loading; winch.visible = loading;
     if (loading) winch.geometry.setFromPoints([new THREE.Vector3(0, 1.75, -0.1 + zOff), new THREE.Vector3(0, y + 0.55, z + 2.15 + zOff)]);
@@ -194,15 +268,26 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
     drag *= 0.94;
     stage.rotation.y = now.yaw + (reduced ? 0 : Math.sin(t * 0.21) * 0.09) + drag;
 
-    // Effect weights.
+
     for (const [name, g] of Object.entries(fx)) {
       const want = name === 'base' || target.fx.includes(name) ? 1 : 0;
       g.userData.w += (want - g.userData.w) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
       const w = g.userData.w; g.visible = w > 0.02;
       if (g.visible) g.scale.setScalar(0.7 + 0.3 * w);
     }
+    // The damaged corner follows the car so the crumple stays on its nose.
+    const dentAt = new THREE.Vector3(0.75, y + 0.65, z + 1.9 + zOff).applyAxisAngle(new THREE.Vector3(0, 1, 0), stage.rotation.y);
+    carScan.uDentAt.value.copy(dentAt); carScan.uDent.value = damaged;
+    puffs.forEach((s, i) => { const p = (t * 0.28 + i / puffs.length) % 1; s.position.set(0.5 + Math.sin(i * 3 + t) * 0.35 * p, y + 0.9 + p * 3.2, z + 1.7 + zOff + Math.cos(i * 5) * 0.4); s.scale.setScalar(0.4 + p * 2.1); s.material.opacity = Math.sin(p * Math.PI) * 0.55 * smoke.userData.w; });
+    wreck.children.forEach((m) => { m.position.z = -11 + (m.id % 9) * 0.16 + zOff * 0.2 + Math.cos(m.id * 3.1) * 2.2; });
+    triangle.material.emissiveIntensity = 0.8 + Math.abs(Math.sin(t * 5)) * 1.8;
+    const gp = grainGeo.attributes.position; if (desert.visible) { for (let i = 0; i < 500; i++) { let gx = gp.getX(i) + dt * (2 + (i % 7)); if (gx > 15) gx = -15; gp.setX(i, gx); } gp.needsUpdate = true; }
+    const sandW = desert.userData.w;
+    scene.background.set('#03060b').lerp(new THREE.Color('#241318'), sandW); scene.fog.color.copy(scene.background);
+    ground.visible = sandW < 0.5; city.visible = sandW < 0.4 && fx.pillars.userData.w < 0.4;
+    crate.position.set(0, y + 1.02, z + zOff * 0);
     // Effects authored around the rig follow its offset.
-    for (const n of ['wheels', 'scan', 'beacon', 'pulse', 'box', 'stream', 'pin']) fx[n].position.z = zOff * fx[n].scale.z;
+    for (const n of ['wheels', 'scan', 'beacon', 'pulse', 'box', 'stream', 'pin', 'damage', 'hazard', 'straps']) fx[n].position.z = zOff * fx[n].scale.z;
     arcA.rotation.z = t * 0.4; arcB.rotation.z = -t * 0.25;
     wheelRings.forEach((g, i) => { g.children[0].rotation.z = t * 2 + i; g.children[1].rotation.z = -t * 1.4; g.scale.setScalar(1 + Math.sin(t * 4 + i) * 0.07); });
     sheet.position.z = -0.5 + Math.sin(t * 1.3) * 5.5 - zOff * 0.3;
@@ -215,7 +300,11 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
     beams.forEach((b) => { b.position.z = ((b.position.z + 30 + dt * now.speed * 3) % 66) - 30; });
     head.rotation.y = t * 2; drop.children[0].position.y = drop.children[1].position.y + 1.15 + Math.sin(t * 3) * 0.12;
     pinRings.forEach((m, i) => { const p = (t * 0.8 + i / 3) % 1; m.scale.setScalar(0.3 + p * 3); m.material.opacity = (1 - p) * 0.9; });
-    arcs.forEach(({ curve, dot, tube }, i) => { const p = (t * 0.28 + i * 0.137) % 1; dot.position.copy(curve.getPoint(p)); tube.geometry.setDrawRange(0, Math.floor(clamp(routes.userData.w * 1.2) * tube.geometry.index.count / 36) * 36); });
+    arcs.forEach(({ curve, dot, tube }, i) => {
+      // A ball of light travels out and lands on each named area.
+      const p = (t * 0.32 + i * 0.137) % 1; dot.position.copy(curve.getPoint(clamp(p * 1.15))); dot.scale.setScalar(p > 0.87 ? 1 + (p - 0.87) * 14 : 1);
+      tube.geometry.setDrawRange(0, Math.floor(clamp(routes.userData.w * 1.2) * tube.geometry.index.count / 36) * 36);
+    });
 
     city.children.forEach((b) => { b.position.z = ((b.position.z + 70 + (reduced ? 0 : dt * now.speed * 3)) % 140) - 70; });
     const a = moteGeo.attributes.position;
@@ -229,9 +318,24 @@ export async function createWorld(canvas, { reduced = false, onReady, onPhase } 
     camera.lookAt(0, now.look, 0);
     camera.setViewOffset(w, h, -now.x * w, -now.y * h, w, h);
     renderer.render(scene, camera);
+    const shownRoutes = routes.userData.w || 0;
+    labels.forEach((el, i) => {
+      const v = arcs[i].curve.v2.clone().project(camera), on = shownRoutes > 0.6 && v.z < 1;
+      el.style.opacity = on ? '1' : '0';
+      if (!on) return;
+      const x = Math.min(w - el.offsetWidth / 2 - 8, Math.max(el.offsetWidth / 2 + 8, (v.x * 0.5 + 0.5) * w));
+      const sy = Math.min(h * 0.6, Math.max(96, (-v.y * 0.5 + 0.5) * h));
+      el.style.transform = `translate3d(${x}px, ${sy}px, 0) translate(-50%, -100%)`;
+    });
   }
   function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (reduced) draw(0.016, 4); }
-  const loop = (ms) => { raf = 0; const dt = last ? Math.min(0.05, (ms - last) / 1000) : 0.016; last = ms; draw(dt, ms / 1000); queue(); };
+  const loop = (ms) => {
+    raf = 0; const gap = last ? (ms - last) / 1000 : 0.016; last = ms;
+    // If frames run slow, render fewer pixels instead of stuttering.
+    slow = gap > 0.028 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 45 && ratio > 0.8) { ratio = Math.max(0.8, ratio - 0.2); renderer.setPixelRatio(ratio); resize(); slow = 0; }
+    draw(Math.min(0.05, gap), ms / 1000); queue();
+  };
   const queue = () => { if (alive && !raf && !document.hidden && !reduced) raf = requestAnimationFrame(loop); };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; last = 0; };
   addEventListener('resize', resize);

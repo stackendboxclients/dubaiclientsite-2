@@ -13,7 +13,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 mkdirSync('public/models', { recursive: true });
 
 const BADGE = /badg|logo|sticker|decals_flat_alfa_logo/i;
-for (const name of ['actros', 'deck', 'pagani', 'porsche', 'ferrari', 'ghost']) {
+for (const name of ['actros', 'deck', 'pagani', 'porsche', 'ferrari', 'ghost', 'bike']) {
   const doc = await io.read(`../dubai-models/${name}.glb`);
   let removed = 0;
   for (const mesh of doc.getRoot().listMeshes()) {
@@ -21,11 +21,12 @@ for (const name of ['actros', 'deck', 'pagani', 'porsche', 'ferrari', 'ghost']) 
       if (BADGE.test(prim.getMaterial()?.getName() || '')) { prim.dispose(); removed++; }
     }
   }
-  const heavy = !['actros', 'deck'].includes(name);
+  const ratio = { actros: 0.55, deck: 0.35, pagani: 0.34, porsche: 0.38, ferrari: 0.36, ghost: 0.38, bike: 0.3 }[name];
+  const side = name === 'actros' ? 1024 : 512;
   await doc.transform(
     metalRough(), dedup(), weld(),
-    ...(heavy ? [simplify({ simplifier: MeshoptSimplifier, ratio: 0.6, error: 0.0006 })] : []),
-    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [1024, 1024], quality: 82 }),
+    simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.0016 }),
+    textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [side, side], quality: 78 }),
     prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
   );
   await io.write(`public/models/${name}.glb`, doc);
