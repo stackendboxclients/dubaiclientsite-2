@@ -234,7 +234,7 @@ function recovery(p) {
     { yaw: -1.45, dist: 16, h: 4.2, look: 2, speed: 0, fx: ['wheels'] },
     { yaw: -1.0, dist: 22, h: 5, speed: 12 },
   ][i];
-  world?.set({ ...side(), ...view, load });
+  world?.set({ ...side(), ...view, load, pace: 2.6 });
 }
 function setCarry(i) {
   carryIndex = i; loads.forEach((l, k) => { l.classList.toggle('on', k === i); l.setAttribute('aria-pressed', k === i); });
@@ -246,7 +246,7 @@ function play(el) {
   if (el.classList.contains('recovery')) {
     const t0 = performance.now(); let last = -1;
     const tick = (now) => {
-      const p = (Math.max(0, now - t0) % 16000) / 16000;
+      const p = (Math.max(0, now - t0) % 6400) / 6400;
       if (Math.abs(p - last) > 0.003) { recovery(p); last = p; }
       frame = requestAnimationFrame(tick);
     };

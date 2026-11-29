@@ -8,7 +8,7 @@ const clamp = (v) => Math.min(1, Math.max(0, v));
 const span = (p, a, b) => clamp((p - a) / (b - a));
 const smooth = (v) => v * v * (3 - 2 * v);
 
-export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1, loop: 0 };
+export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1, loop: 0, pace: 1 };
 
 export async function createWorld(canvas, { reduced = false, onReady, labels = [] } = {}) {
   const lowEnd = Math.min(innerWidth, innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
@@ -231,7 +231,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   let loadClock = 0, shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
   function draw(dt, t) {
     if (t0 === null) t0 = t;
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2);
+    const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2 * (target.pace || 1));
     for (const n of ['yaw', 'dist', 'h', 'look', 'x', 'y', 'holo', 'speed', 'dim']) now[n] += (target[n] - now[n]) * k;
     // Looping scenes winch the car aboard again and again on their own.
     let wantLoad = target.load;

@@ -97,8 +97,8 @@ h3 { font-size: clamp(1.7rem, min(4.1vw, 7.4vh), 4.4rem); }
 .run li::after { content: ''; width: 20px; height: 2px; background: var(--gold); rotate: -55deg; margin-right: -22px; }
 
 .acts { display: grid; }
-.act { grid-area: 1 / 1; display: grid; align-content: end; gap: 12px; opacity: 0; visibility: hidden; transform: translateX(-60px); transition: opacity .25s, transform .6s var(--out), visibility .25s; }
-.act.on { opacity: 1; visibility: visible; transform: none; transition-delay: .28s; }
+.act { grid-area: 1 / 1; display: grid; align-content: end; gap: 12px; opacity: 0; visibility: hidden; transform: translateX(-60px); transition: opacity .12s, transform .3s var(--out), visibility .12s; }
+.act.on { opacity: 1; visibility: visible; transform: none; transition-delay: .1s; }
 .rec-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
 .rec-bar li { height: 4px; background: rgb(150 215 255 / .25); } .rec-bar i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; }
 .hud { position: absolute; right: calc(var(--gutter) + 14px); top: calc(var(--top) + 12px); width: min(220px, 30vw); display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px; text-shadow: 0 1px 10px #000; }
