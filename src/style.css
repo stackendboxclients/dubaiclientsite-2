@@ -245,7 +245,7 @@ main > section.coverage { padding: 0; }
 form { background: rgb(8 22 40 / .72); border-color: rgb(150 215 255 / .25); backdrop-filter: blur(10px); border-radius: 8px; }
 
 /* ---------- Footer ---------- */
-footer { position: relative; overflow: clip; padding: 0 var(--gutter) 40px; display: grid; gap: 30px; }
+footer { position: relative; overflow: clip; padding: 0 var(--gutter) 40px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; }
 .foot-scene { position: relative; min-height: 120svh; margin-inline: calc(var(--gutter) * -1); }
 .foot-cta { position: absolute; left: var(--gutter); right: var(--gutter); top: 18svh; display: grid; justify-items: center; text-align: center; gap: 28px; text-shadow: 0 2px 30px #000; }
 .foot-cta { grid-template-columns: minmax(0, 1fr); }
