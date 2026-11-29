@@ -206,6 +206,7 @@ export async function buildRig(scan, carName = 'pagani', onProgress) {
   const centre = new THREE.Box3().setFromObject(cab).union(new THREE.Box3().setFromObject(holder));
   const mz = (centre.min.z + centre.max.z) / 2;
   const root = new THREE.Group(); rig.position.z = -mz; root.add(rig);
+  root.userData = { rig, car, deckY: car.position.y, restZ: car.position.z, pitch: car.rotation.x };
   return root;
 }
 

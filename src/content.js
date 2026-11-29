@@ -24,44 +24,51 @@ export const HERO = {
 // Headings are word for word. Descriptions are newly written with the same meaning.
 // [heading, short line, detail, icon, scene]
 const ALL = [
-  ['Car towing', 'From where it stopped to where you need it.', 'Roadside, home or parking bay: we check that the car rolls and steers, plan the load, strap it down and hand it over at the garage or address you choose.', 'tow', 'city'],
-  ['Breakdown car recovery', 'The engine quit. Your day does not have to.', 'Tell us about lost power, warning lights or leaks. We choose a safe pickup position, load under control and take the car to your workshop, keeping you informed.', 'pulse', 'highway'],
-  ['Flatbed car towing & recovery', 'All wheels off the road.', 'The car travels on the deck. Clearance, locked wheels and access are talked through first, then it is secured at proper points and unloaded with care.', 'deck', 'highway'],
-  ['Roadside assistance', 'Help at the spot, or a ride to the workshop.', 'Describe what happened and where you are. We judge whether it can be helped at the roadside or should be recovered, and explain the next step before doing it.', 'wrench', 'city'],
-  ['Accident car recovery', 'Moved with the damage in mind.', 'Once the scene is safe and cleared, send photos and mention bent wheels, steering faults or leaks. We plan a controlled pickup suited to the car and the access.', 'impact', 'city'],
-  ['Battery assistance', 'When it clicks and nothing starts.', 'Share the make, model and symptoms. A jump-start depends on the system and the battery’s condition; if it is not suitable, we talk about recovery instead.', 'battery', 'basement'],
-  ['Luxury & Sports car recovery/towing', 'Low noses and rare cars, handled slowly.', 'Mention a low bumper, special suspension or steering lock. We match the transport, securing points and access at both ends, and finish with a careful handover.', 'crown', 'luxury'],
-  ['Towing after tyre damage', 'Do not drive on a damaged wheel.', 'Say which wheel is hit and whether the car still rolls and steers. We load without straining it and carry the car to a tyre centre or garage.', 'tyre', 'highway'],
-  ['Fuel assistance', 'Ran dry between stations.', 'Share a safe pickup point and confirm your fuel type. We check what help is available and explain it before anyone sets off. Other faults can be recovered.', 'fuel', 'highway'],
+  ['Car towing', 'From where it stopped to where you need it.', 'Roadside, home or parking bay: we check that the car rolls and steers, plan the load, strap it down and hand it over at the garage or address you choose.', 'tow', 'hero'],
+  ['Breakdown car recovery', 'The engine quit. Your day does not have to.', 'Tell us about lost power, warning lights or leaks. We choose a safe pickup position, load under control and take the car to your workshop, keeping you informed.', 'pulse', 'breakdown'],
+  ['Flatbed car towing & recovery', 'All wheels off the road.', 'The car travels on the deck. Clearance, locked wheels and access are talked through first, then it is secured at proper points and unloaded with care.', 'deck', 'loading'],
+  ['Roadside assistance', 'Help at the spot, or a ride to the workshop.', 'Describe what happened and where you are. We judge whether it can be helped at the roadside or should be recovered, and explain the next step before doing it.', 'wrench', 'engine'],
+  ['Accident car recovery', 'Moved with the damage in mind.', 'Once the scene is safe and cleared, send photos and mention bent wheels, steering faults or leaks. We plan a controlled pickup suited to the car and the access.', 'impact', 'accident'],
+  ['Battery assistance', 'When it clicks and nothing starts.', 'Share the make, model and symptoms. A jump-start depends on the system and the battery’s condition; if it is not suitable, we talk about recovery instead.', 'battery', 'battery'],
+  ['Luxury & Sports car recovery/towing', 'Low noses and rare cars, handled slowly.', 'Mention a low bumper, special suspension or steering lock. We match the transport, securing points and access at both ends, and finish with a careful handover.', 'crown', 'hyper'],
+  ['Towing after tyre damage', 'Do not drive on a damaged wheel.', 'Say which wheel is hit and whether the car still rolls and steers. We load without straining it and carry the car to a tyre centre or garage.', 'tyre', 'tyre'],
+  ['Fuel assistance', 'Ran dry between stations.', 'Share a safe pickup point and confirm your fuel type. We check what help is available and explain it before anyone sets off. Other faults can be recovered.', 'fuel', 'fuel'],
   ['Desert and off-road car recovery', 'Stuck in sand is a planning job.', 'Send a map pin and photos and say how deep the car sits. The approach and equipment are decided before any pull, with controlled movement throughout.', 'dune', 'desert'],
-  ['Motorcycle transport', 'Upright, strapped and steady.', 'Tell us the bike, its condition and whether the wheels turn. Pickup is planned around balance and contact points, with careful unloading at your destination.', 'bike', 'city'],
-  ['Commercial vehicle recovery', 'Vans, trucks and working vehicles.', 'Give dimensions, loaded weight, cargo status and the fault. We confirm the equipment suits the job before arranging it, so you can plan your working day.', 'truck', 'highway'],
-  ['Vehicle inspection transport', 'To the test centre without driving.', 'Share the appointment, centre and condition of the car. We agree a pickup window, check loading access and arrange transport and handover around your booking.', 'check', 'city'],
+  ['Motorcycle transport', 'Upright, strapped and steady.', 'Tell us the bike, its condition and whether the wheels turn. Pickup is planned around balance and contact points, with careful unloading at your destination.', 'bike', 'moto'],
+  ['Commercial vehicle recovery', 'Vans, trucks and working vehicles.', 'Give dimensions, loaded weight, cargo status and the fault. We confirm the equipment suits the job before arranging it, so you can plan your working day.', 'truck', 'commercial'],
+  ['Vehicle inspection transport', 'To the test centre without driving.', 'Share the appointment, centre and condition of the car. We agree a pickup window, check loading access and arrange transport and handover around your booking.', 'check', 'inspect'],
   ['Full DOWN AND BOX CAR RECOVERY', 'Enclosed travel for special cars.', 'Protected transport in a box trailer. Dimensions, clearance and access are checked before a setup is confirmed. Ask us whether the equipment is available.', 'box', 'luxury'],
-  ['Vehicle recovery', 'Any stranded vehicle, the right equipment.', 'Where it sits and what state it is in decide the method. Note locked wheels or tight access; we load under control and deliver where agreed.', 'hook', 'city'],
-  ['Car recovery', 'Broken down today, in the garage next.', 'We ask about condition and access, then collect the car, restrain it securely and unload it with care at a garage, home or another agreed place.', 'car', 'city'],
-  ['Emergency car recovery and towing', 'Urgent, and still done properly.', 'Send an exact pin, the fault and the destination. We check who is nearby and what equipment fits, confirm the arrangement and keep arrival updates clear.', 'beacon', 'highway'],
+  ['Vehicle recovery', 'Any stranded vehicle, the right equipment.', 'Where it sits and what state it is in decide the method. Note locked wheels or tight access; we load under control and deliver where agreed.', 'hook', 'stranded'],
+  ['Car recovery', 'Broken down today, in the garage next.', 'We ask about condition and access, then collect the car, restrain it securely and unload it with care at a garage, home or another agreed place.', 'car', 'classic'],
+  ['Emergency car recovery and towing', 'Urgent, and still done properly.', 'Send an exact pin, the fault and the destination. We check who is nearby and what equipment fits, confirm the arrangement and keep arrival updates clear.', 'beacon', 'night'],
   ['Basement car recovery', 'Low ceilings, tight ramps.', 'Share the ceiling height, parking level and condition. Access and equipment are checked first, then the car is brought up to street level without rushing.', 'ramp', 'basement'],
 ];
 export const SERVICES = ALL
   .filter((s) => INCLUDE_FULL_DOWN_BOX || s[0] !== 'Full DOWN AND BOX CAR RECOVERY')
   .map(([name, line, detail, icon, scene]) => ({ name, line, detail, icon, scene }));
 
-export const SLIDES = [
-  { scene: 'highway', title: 'Highway shoulder', text: 'Stay clear of traffic, send your pin and the nearest exit.' },
-  { scene: 'desert', title: 'Soft sand', text: 'Photos of the wheels and the track help plan the pull.' },
-  { scene: 'basement', title: 'Basement parking', text: 'Ceiling height and level come first.' },
-  { scene: 'luxury', title: 'Low, rare and valuable', text: 'Clearance is checked before the ramp goes down.' },
-  { scene: 'city', title: 'City streets', text: 'Share a landmark or entrance for a hard-to-find address.' },
+// The job itself, told in four photographs.
+export const SEQUENCE = [
+  ['The truck comes to you', 'Send a pin, landmark or parking level. The pickup is arranged around where your vehicle has stopped.', 'carry'],
+  ['Loaded under control', 'The approach, ramp angle and ground clearance are checked before the vehicle moves onto the deck.', 'loading'],
+  ['Strapped and checked', 'Each securing point is chosen and tightened before the truck pulls away.', 'strap'],
+  ['Delivered where agreed', 'To a garage, test centre or home, anywhere within Dubai or across the UAE.', 'hero'],
+];
+
+export const CARRY = [
+  ['Sports and supercars', 'Low front ends and wide bodies, loaded slowly.', 'hyper'],
+  ['Luxury cars', 'Clearance, suspension and steering lock discussed first.', 'luxury'],
+  ['Motorcycles', 'Held upright and restrained for the whole journey.', 'moto'],
+  ['Commercial vehicles', 'Dimensions and loaded weight confirmed before booking.', 'commercial'],
 ];
 
 export const REASONS = [
-  ['Secure wheel belts', 'Straps hold each wheel so the car stays where it was loaded.', 'wheel'],
-  ['Careful loading', 'Ground clearance is watched all the way up the ramp.', 'ramp'],
-  ['Suitable recovery trucks', 'The transport is chosen for your vehicle and its condition.', 'truck'],
-  ['Steady transport', 'Smooth driving keeps jolts to a minimum on the way.', 'road'],
-  ['Vehicle protection', 'Attentive handling from the first strap to the final handover.', 'shield'],
-  ['Clear pickup timing', 'You are given an arrival estimate and told if it changes.', 'clock'],
+  ['Secure wheel belts', 'Straps hold each wheel so the car stays where it was loaded.', 'wheel', 'strap'],
+  ['Careful loading', 'Ground clearance is watched all the way up the ramp.', 'ramp', 'loading'],
+  ['Suitable recovery trucks', 'The transport is chosen for your vehicle and its condition.', 'truck', 'commercial'],
+  ['Steady transport', 'Smooth driving keeps jolts to a minimum on the way.', 'road', 'highway'],
+  ['Vehicle protection', 'Attentive handling from the first strap to the final handover.', 'shield', 'hero'],
+  ['Clear pickup timing', 'You are given an arrival estimate and told if it changes.', 'clock', 'night'],
 ];
 
 export const STEPS = [

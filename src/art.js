@@ -1,4 +1,4 @@
-// Line icons and the tow hook, drawn here. Vehicle imagery is rendered from 3D models.
+// Line icons and the tow hook, drawn here. Vehicle graphics are rendered live.
 const ICONS = {
   tow: 'M4 40h8m36 0h8M12 40a5 5 0 1 0 10 0 5 5 0 1 0-10 0M38 40a5 5 0 1 0 10 0 5 5 0 1 0-10 0M22 40h16M6 40V26h16l8 14M22 26l24-14 6 16c0 5-8 5-8 0',
   pulse: 'M4 34h12l5-16 9 30 8-22 5 8h17',
@@ -28,7 +28,5 @@ const ICONS = {
 export const icon = (name, cls = '') =>
   `<svg class="ico ${cls}" viewBox="0 0 64 64" aria-hidden="true"><path pathLength="1" d="${ICONS[name] || ICONS.car}"/></svg>`;
 
-export const photo = (name, alt = '') =>
-  `<img class="photo" src="/shots/${name}.webp" width="1920" height="1200" alt="${alt}" loading="lazy" decoding="async">`;
 
 export const hookSvg = `<svg viewBox="0 0 34 56" aria-hidden="true"><defs><linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#5a5f66"/><stop offset=".45" stop-color="#f4f6f8"/><stop offset=".7" stop-color="#9aa1aa"/><stop offset="1" stop-color="#3d4147"/></linearGradient></defs><rect x="11" y="0" width="12" height="13" rx="3" fill="url(#steel)"/><circle cx="17" cy="16" r="4.5" fill="none" stroke="url(#steel)" stroke-width="3.5"/><path d="M17 21v9c13 3 15 22-1 22-9 0-14-8-11-15l7 4" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round"/></svg>`;
