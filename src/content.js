@@ -1,0 +1,83 @@
+// All business text lives here.
+// Contact details are intentionally blank until the owner supplies them.
+export const CONTACT = {
+  phone: '',    // digits with country code, e.g. 9715XXXXXXXX
+  whatsapp: '', // digits with country code
+};
+
+export const BRAND = 'Dubai Car Recovery';
+
+// "Full DOWN AND BOX CAR RECOVERY" is held back because the brief says to exclude Full Recovery.
+// Set to true to show it everywhere with its original wording.
+export const INCLUDE_FULL_DOWN_BOX = false;
+
+// Hero text, word for word as supplied.
+export const HERO = {
+  pickup: 'Vehicle pickup in Dubai, with delivery anywhere within Dubai or across the UAE.',
+  title: 'Car towing & Car recovery in Dubai 24/7',
+  arrival: 'Within Dubai arrival time 15 minutes',
+  description: 'Car towing, Luxury & Sports car recovery/towing, Flatbed car towing & recovery, roadside assistance, car breakdown recovery, desert and off-road car recovery, motorcycle transport, accident car recovery, '
+    + (INCLUDE_FULL_DOWN_BOX ? 'Full DOWN AND BOX CAR RECOVERY, ' : '')
+    + 'emergency car recovery and towing, Basement car recovery Call us. We are available 24 by 7.',
+};
+
+// Headings are word for word. Descriptions are newly written with the same meaning.
+// [heading, short line, detail, icon, scene]
+const ALL = [
+  ['Car towing', 'From where it stopped to where you need it.', 'Roadside, home or parking bay: we check that the car rolls and steers, plan the load, strap it down and hand it over at the garage or address you choose.', 'tow', 'city'],
+  ['Breakdown car recovery', 'The engine quit. Your day does not have to.', 'Tell us about lost power, warning lights or leaks. We choose a safe pickup position, load under control and take the car to your workshop, keeping you informed.', 'pulse', 'highway'],
+  ['Flatbed car towing & recovery', 'All wheels off the road.', 'The car travels on the deck. Clearance, locked wheels and access are talked through first, then it is secured at proper points and unloaded with care.', 'deck', 'highway'],
+  ['Roadside assistance', 'Help at the spot, or a ride to the workshop.', 'Describe what happened and where you are. We judge whether it can be helped at the roadside or should be recovered, and explain the next step before doing it.', 'wrench', 'city'],
+  ['Accident car recovery', 'Moved with the damage in mind.', 'Once the scene is safe and cleared, send photos and mention bent wheels, steering faults or leaks. We plan a controlled pickup suited to the car and the access.', 'impact', 'city'],
+  ['Battery assistance', 'When it clicks and nothing starts.', 'Share the make, model and symptoms. A jump-start depends on the system and the battery’s condition; if it is not suitable, we talk about recovery instead.', 'battery', 'basement'],
+  ['Luxury & Sports car recovery/towing', 'Low noses and rare cars, handled slowly.', 'Mention a low bumper, special suspension or steering lock. We match the transport, securing points and access at both ends, and finish with a careful handover.', 'crown', 'luxury'],
+  ['Towing after tyre damage', 'Do not drive on a damaged wheel.', 'Say which wheel is hit and whether the car still rolls and steers. We load without straining it and carry the car to a tyre centre or garage.', 'tyre', 'highway'],
+  ['Fuel assistance', 'Ran dry between stations.', 'Share a safe pickup point and confirm your fuel type. We check what help is available and explain it before anyone sets off. Other faults can be recovered.', 'fuel', 'highway'],
+  ['Desert and off-road car recovery', 'Stuck in sand is a planning job.', 'Send a map pin and photos and say how deep the car sits. The approach and equipment are decided before any pull, with controlled movement throughout.', 'dune', 'desert'],
+  ['Motorcycle transport', 'Upright, strapped and steady.', 'Tell us the bike, its condition and whether the wheels turn. Pickup is planned around balance and contact points, with careful unloading at your destination.', 'bike', 'city'],
+  ['Commercial vehicle recovery', 'Vans, trucks and working vehicles.', 'Give dimensions, loaded weight, cargo status and the fault. We confirm the equipment suits the job before arranging it, so you can plan your working day.', 'truck', 'highway'],
+  ['Vehicle inspection transport', 'To the test centre without driving.', 'Share the appointment, centre and condition of the car. We agree a pickup window, check loading access and arrange transport and handover around your booking.', 'check', 'city'],
+  ['Full DOWN AND BOX CAR RECOVERY', 'Enclosed travel for special cars.', 'Protected transport in a box trailer. Dimensions, clearance and access are checked before a setup is confirmed. Ask us whether the equipment is available.', 'box', 'luxury'],
+  ['Vehicle recovery', 'Any stranded vehicle, the right equipment.', 'Where it sits and what state it is in decide the method. Note locked wheels or tight access; we load under control and deliver where agreed.', 'hook', 'city'],
+  ['Car recovery', 'Broken down today, in the garage next.', 'We ask about condition and access, then collect the car, restrain it securely and unload it with care at a garage, home or another agreed place.', 'car', 'city'],
+  ['Emergency car recovery and towing', 'Urgent, and still done properly.', 'Send an exact pin, the fault and the destination. We check who is nearby and what equipment fits, confirm the arrangement and keep arrival updates clear.', 'beacon', 'highway'],
+  ['Basement car recovery', 'Low ceilings, tight ramps.', 'Share the ceiling height, parking level and condition. Access and equipment are checked first, then the car is brought up to street level without rushing.', 'ramp', 'basement'],
+];
+export const SERVICES = ALL
+  .filter((s) => INCLUDE_FULL_DOWN_BOX || s[0] !== 'Full DOWN AND BOX CAR RECOVERY')
+  .map(([name, line, detail, icon, scene]) => ({ name, line, detail, icon, scene }));
+
+export const SLIDES = [
+  { scene: 'highway', title: 'Highway shoulder', text: 'Stay clear of traffic, send your pin and the nearest exit.' },
+  { scene: 'desert', title: 'Soft sand', text: 'Photos of the wheels and the track help plan the pull.' },
+  { scene: 'basement', title: 'Basement parking', text: 'Ceiling height and level come first.' },
+  { scene: 'luxury', title: 'Low, rare and valuable', text: 'Clearance is checked before the ramp goes down.' },
+  { scene: 'city', title: 'City streets', text: 'Share a landmark or entrance for a hard-to-find address.' },
+];
+
+export const REASONS = [
+  ['Secure wheel belts', 'Straps hold each wheel so the car stays where it was loaded.', 'wheel'],
+  ['Careful loading', 'Ground clearance is watched all the way up the ramp.', 'ramp'],
+  ['Suitable recovery trucks', 'The transport is chosen for your vehicle and its condition.', 'truck'],
+  ['Steady transport', 'Smooth driving keeps jolts to a minimum on the way.', 'road'],
+  ['Vehicle protection', 'Attentive handling from the first strap to the final handover.', 'shield'],
+  ['Clear pickup timing', 'You are given an arrival estimate and told if it changes.', 'clock'],
+];
+
+export const STEPS = [
+  ['Send your location', 'A map pin, landmark, road exit or parking level.'],
+  ['Describe the vehicle', 'Make, model, what happened, and whether it rolls and steers.'],
+  ['Confirm time and price', 'Agree both before a truck is dispatched.'],
+  ['Loaded and secured', 'The approach is planned, the car restrained.'],
+  ['Handed over', 'Garage, test centre, home or anywhere agreed in Dubai or across the UAE.'],
+];
+
+export const FAQS = [
+  ['What should I have ready for a pickup?', 'Your pickup point, the make and model, what happened and the drop-off address. Say if the car cannot roll, steer or go into neutral.'],
+  ['How much does recovery cost?', 'It depends on the vehicle, the distance and what is needed to reach and load it. Confirm the price before you agree to the pickup.'],
+  ['How soon can a truck reach me?', 'Within Dubai the arrival time is 15 minutes when a suitable truck is nearby. Traffic, access and availability can change it, so confirm your estimate when you share your location.'],
+  ['Can a low-clearance car be recovered?', 'Yes, flatbed transport can be requested for sports and luxury cars. Mention low bumpers, steep ramps or tight parking so loading can be planned.'],
+  ['My car is stuck in sand. What do I send?', 'A map pin, the nearest road or track and, if it is safe, a photo of the terrain around the wheels.'],
+  ['Can you tow after an accident?', 'Once the scene is safe and the vehicle may be moved, tell us where it is, which parts are damaged and whether the wheels and steering still move.'],
+  ['Can I choose the drop-off or book ahead?', 'Yes. Add a garage, testing centre or other destination, and a preferred date and time, then confirm the arrangement with the team.'],
+];
