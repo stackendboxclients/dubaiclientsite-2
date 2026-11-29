@@ -3,6 +3,7 @@ import '@fontsource-variable/manrope/index.css';
 import './style.css';
 import { BRAND, CONTACT, HERO, SERVICES, SEQUENCE, CARRY, REASONS, STEPS, FAQS, AREAS } from './content.js';
 import { icon, hookSvg, logo } from './art.js';
+import { sceneIndexAt } from './scroll-state.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -246,16 +247,16 @@ function play(el) {
   if (el.classList.contains('recovery')) {
     const t0 = performance.now(); let last = -1;
     const tick = (now) => {
-      const p = (Math.max(0, now - t0) % 6400) / 6400;
+      const p = (Math.max(0, now - t0) % 5200) / 5200;
       if (Math.abs(p - last) > 0.003) { recovery(p); last = p; }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
   } else if (el.classList.contains('journey')) {
     let i = 0; const show = () => { steps.forEach((s, k) => s.classList.toggle('on', k <= i)); i = (i + 1) % steps.length; };
-    show(); interval = setInterval(show, 1600);
+    show(); interval = setInterval(show, 1250);
   } else if (el.classList.contains('carry')) {
-    setCarry(0); interval = setInterval(() => setCarry((carryIndex + 1) % loads.length), 4200);
+    setCarry(0); interval = setInterval(() => setCarry((carryIndex + 1) % loads.length), 3400);
   }
 }
 loads.forEach((l, i) => l.addEventListener('click', () => { clearInterval(interval); setCarry(i); }));
@@ -263,17 +264,33 @@ if (reduced) { acts.forEach((a) => a.classList.add('on')); steps.forEach((s) => 
 
 function enter(el) {
   active = el;
-  screens.forEach((s) => s.classList.toggle('in', s === el));
   root.dataset.at = el.dataset.state || 'service';
   apply(); play(el);
 }
+// Reveal incoming words before a scene becomes active, so shorter sections have no blank handoff.
 const io = new IntersectionObserver((entries) => {
-  const e = entries.filter((x) => x.intersectionRatio >= 0.55).pop();
-  if (e && (e.target !== active || !e.target.classList.contains('in'))) enter(e.target);
-}, { threshold: [0.55] });
+  entries.forEach((entry) => entry.target.classList.toggle('in', entry.isIntersecting));
+}, { rootMargin: '0px 0px 10% 0px', threshold: 0 });
 screens.forEach((s) => io.observe(s));
+screens[0].classList.add('in');
 enter(screens[0]);
-addEventListener('resize', () => { if (!active.classList.contains('recovery')) apply(); });
+let screenStarts = [], sceneQueued = false;
+function updateScene() {
+  sceneQueued = false;
+  const index = sceneIndexAt(screenStarts, scrollY + innerHeight * (wide() ? .5 : .42));
+  if (index >= 0 && screens[index] !== active) enter(screens[index]);
+}
+function measureScreens() {
+  screenStarts = screens.map((screen) => screen.offsetTop);
+  updateScene();
+  if (!active.classList.contains('recovery')) apply();
+}
+addEventListener('scroll', () => {
+  if (!sceneQueued) { sceneQueued = true; requestAnimationFrame(updateScene); }
+}, { passive: true });
+addEventListener('resize', measureScreens);
+new ResizeObserver(measureScreens).observe(document.body);
+measureScreens();
 
 /* ---------- The 3D world loads after the words are on screen ---------- */
 import('./world.js')
