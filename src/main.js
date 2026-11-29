@@ -1,11 +1,11 @@
-import '@fontsource-variable/anybody/standard.css';
+import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/manrope/index.css';
 import './style.css';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { BRAND, CONTACT, HERO, SERVICES, SLIDES, REASONS, STEPS, FAQS } from './content.js';
-import { icon, scene, miniRig, towTruck, hookSvg } from './art.js';
+import { icon, photo, hookSvg } from './art.js';
 
 gsap.registerPlugin(ScrollTrigger);
 const $ = (s, el = document) => el.querySelector(s);
@@ -19,7 +19,16 @@ const actions = (extra = '') => `<div class="actions ${extra}">
   <button class="btn btn-wa" data-contact="whatsapp">${icon('chat')}<span>WhatsApp</span></button>
 </div>`;
 
-const NAV = [['Services', 'services'], ['How it works', 'journey'], ['Why us', 'why'], ['Questions', 'faq'], ['Request pickup', 'request']];
+const NAV = [['Vehicles', 'garage'], ['Services', 'services'], ['How it works', 'journey'], ['Why us', 'why'], ['Questions', 'faq'], ['Request pickup', 'request']];
+const SF = 'https://sketchfab.com/3d-models/';
+const CREDITS = [
+  ['Mercedes-Benz Actros MP4 2016', 'szymonpasterczyk', SF + 'none-314722c6a2f9471c99289d4ae55ef232'],
+  ['Realistic Tow Truck Flatbed', 'Sefa ŞAHİN', SF + 'none-64d06a6acd8e4b07a2f415bef5fb3885'],
+  ['Pagani Huayra', 'Black Snow', SF + 'none-c2d61a9f53a54a229547bb76e4b71e25'],
+  ['Porsche 911 GT3', 'ChevroletSS', SF + 'none-78d5c47ab2554c2592b7e499179a0792'],
+  ['Ferrari F40', 'Black Snow', SF + 'none-52a66c41cfcd4f999fb1b1c49bf24d70'],
+  ['Rolls Royce Ghost', 'kurojishi', SF + 'none-1f614e803fc24946b83bdc2dd9926d62'],
+];
 const heroList = SERVICES.map((s) => s.name);
 const row = (list) => `<ul>${list.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`;
 const half = Math.ceil(heroList.length / 2);
@@ -37,22 +46,23 @@ $('#app').innerHTML = `
 </header>
 <div id="menu" class="menu" hidden><nav aria-label="Mobile">${NAV.map(([t, id]) => `<a href="#${id}">${t}</a>`).join('')}</nav>${actions()}</div>
 
-<div class="tow" aria-hidden="true"><div class="tow-truck">${towTruck}</div><div class="tow-rope"></div><div class="tow-hook">${hookSvg}</div></div>
+<div class="tow" aria-hidden="true"><img class="tow-truck" src="/shots/top.webp" alt=""><div class="tow-rope"></div><div class="tow-hook">${hookSvg}</div></div>
 
 <main id="top">
 <section class="hero">
-  <div class="horizon" aria-hidden="true">${scene('city')}</div>
   <div class="stage">
-    <canvas tabindex="0" role="img" aria-label="Rotating hologram of a flatbed recovery truck carrying a luxury grand tourer. Drag, or use the arrow keys, to turn it."></canvas>
-    <div class="stage-fallback">${scene('luxury')}</div>
-    <div class="projector" aria-hidden="true"></div>
+    <canvas tabindex="0" role="img" aria-label="A flatbed recovery truck carrying a red hypercar, revealed by a hologram scan. Drag, or use the arrow keys, to turn it."></canvas>
+    <div class="stage-fallback"><img class="photo" src="/shots/highway.webp" alt="A flatbed recovery truck carrying a red hypercar"></div>
+    <p class="loading" role="status"><span>Preparing the vehicle</span><i></i></p>
+    <p class="turn" aria-hidden="true">Drag to turn</p>
   </div>
   <div class="hero-copy">
     <p class="pickup">${esc(HERO.pickup)}</p>
     <h1 aria-label="${esc(HERO.title)}"><span aria-hidden="true">${words(HERO.title)}</span></h1>
-    <p class="arrival"><i></i>${esc(HERO.arrival)}</p>
-    <p class="desc">${esc(HERO.description)}</p>
-    ${actions()}
+    <div class="hero-foot">
+      <div><p class="arrival"><i></i>${esc(HERO.arrival)}</p>${actions()}</div>
+      <p class="desc">${esc(HERO.description)}</p>
+    </div>
   </div>
   <div class="ribbons" aria-label="Services">
     <div class="ribbon a"><div class="run">${row(heroList.slice(0, half))}${row(heroList.slice(0, half)).replace('<ul>', '<ul aria-hidden="true">')}</div></div>
@@ -66,19 +76,27 @@ $('#app').innerHTML = `
 
 <section class="shows" aria-roledescription="carousel" aria-label="Where we recover">
   <div class="slides">${SLIDES.map((s, i) => `<article class="slide${i ? '' : ' on'}" aria-hidden="${i ? 'true' : 'false'}">
-    <div class="art">${scene(s.scene)}</div><div class="cap"><h2>${s.title}</h2><p>${s.text}</p></div></article>`).join('')}</div>
+    <div class="art">${photo(s.scene)}</div><div class="cap"><h2>${s.title}</h2><p>${s.text}</p></div></article>`).join('')}</div>
   <div class="dots">${SLIDES.map((s, i) => `<button aria-label="Show ${s.title}" aria-current="${!i}"><span>${s.title}</span><i></i></button>`).join('')}</div>
   <button class="pause" aria-pressed="false">Pause</button>
+</section>
+
+<section class="garage" id="garage" aria-label="Vehicles we carry">
+  <header class="head"><h2>Low, wide or rare</h2><p>Choose a body style and turn it around. Clearance, contact points and loading angle differ on every one, so tell us what you drive.</p></header>
+  <div class="garage-stage"><canvas tabindex="0" role="img" aria-label="Rotating 3D car. Drag, or use the arrow keys, to turn it."></canvas><div class="stage-fallback">${photo('luxury')}</div><p class="garage-word" aria-hidden="true">Hypercar</p></div>
+  <div class="garage-tabs" role="group" aria-label="Choose a body style">
+    ${[['pagani', 'Hypercar', 'Wide body, very low front'], ['porsche', 'Sports coupe', 'Low nose, rear wing'], ['ferrari', 'Supercar', 'Long overhangs'], ['ghost', 'Luxury saloon', 'Long wheelbase']].map(([k, t, d], i) => `<button data-car="${k}" aria-pressed="${!i}"><strong>${t}</strong><span>${d}</span></button>`).join('')}
+  </div>
 </section>
 
 <section class="services" id="services">
   <header class="head"><h2>Our Services</h2><p>Pick the situation that matches yours.</p></header>
   <div class="svc">
-    <ol class="svc-list">${SERVICES.map((s, i) => `<li class="svc-item" data-i="${i}">
+    <ol class="svc-list">${SERVICES.map((s, i) => `<li class="svc-item" data-i="${i}"><div class="svc-photo">${photo(s.scene)}</div>
       <div class="svc-ico">${icon(s.icon)}</div>
       <div class="svc-body"><h3>${esc(s.name)}</h3><p class="svc-line">${esc(s.line)}</p><p>${esc(s.detail)}</p>
       <button class="link" data-pick="${esc(s.name)}">Request this service</button></div></li>`).join('')}</ol>
-    <div class="svc-stage" aria-hidden="true"><div class="orb"><div class="orb-scene"></div><div class="orb-ring"></div><div class="orb-ring two"></div><div class="orb-ico"></div></div><p class="orb-name"></p></div>
+    <div class="svc-stage" aria-hidden="true"><div class="frame"><div class="frame-scene"></div><i class="c a"></i><i class="c b"></i><div class="frame-label"><span class="frame-ico"></span><p class="frame-name"></p></div></div></div>
   </div>
 </section>
 
@@ -90,18 +108,22 @@ $('#app').innerHTML = `
     <div class="route"><svg viewBox="0 0 1000 240" preserveAspectRatio="none" aria-hidden="true">
       <path class="route-bg" d="M0 180C120 180 130 60 250 60S380 180 500 180 630 60 750 60 880 160 1000 120"/>
       <path class="route-on" pathLength="1" d="M0 180C120 180 130 60 250 60S380 180 500 180 630 60 750 60 880 160 1000 120"/></svg>
-      <div class="route-truck">${miniRig}</div></div>
+      <img class="route-truck" src="/shots/top.webp" alt=""></div>
     <ol class="steps">${STEPS.map(([t, d]) => `<li><h3>${t}</h3><p>${d}</p></li>`).join('')}</ol>
   </div>
 </section>
 
 <section class="why" id="why">
   <header class="head"><h2>Why choose us?</h2><p>Six reasons to choose ${BRAND}.</p></header>
-  <div class="why-grid">${REASONS.map(([t, d, ic]) => `<article class="reason"><div class="reason-in">${icon(ic)}<h3>${t}</h3><p>${d}</p></div></article>`).join('')}</div>
+  <div class="anatomy">
+    <figure>${photo('profile', 'Side view of the flatbed recovery truck with a car loaded')}
+      ${REASONS.map((_, i) => `<span class="pin p${i}" aria-hidden="true">${i + 1}</span>`).join('')}<i class="scanline"></i></figure>
+    <ol class="why-list">${REASONS.map(([t, d, ic], i) => `<li class="reason"><div class="reason-in"><b aria-hidden="true">${i + 1}</b>${icon(ic)}<h3>${t}</h3><p>${d}</p></div></li>`).join('')}</ol>
+  </div>
 </section>
 
 <section class="tunnel" aria-label="Special transport">
-  <div class="tunnel-art">${scene('desert')}</div><div class="tunnel-art top">${scene('luxury')}</div>
+  <div class="tunnel-art">${photo('desert')}</div><div class="tunnel-art top">${photo('luxury')}</div>
   <div class="tunnel-copy"><h2>Sand or showroom floor</h2><p>The terrain, the clearance and the access are looked at first. Then the car moves.</p></div>
 </section>
 
@@ -127,11 +149,12 @@ $('#app').innerHTML = `
 </main>
 
 <footer>
-  <div class="foot-scene" aria-hidden="true">${scene('highway')}</div>
+  <div class="foot-scene" aria-hidden="true">${photo('loaded')}</div>
   <p class="giant" aria-hidden="true">Dubai Car Recovery</p>
   <div class="foot-row"><p>Service area: Dubai, UAE. Delivery within Dubai or across the UAE.</p>${actions()}</div>
   <nav aria-label="Footer">${NAV.map(([t, id]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
-  <p class="legal">${BRAND}. Details typed into the pickup form stay on your device until you send them yourself.</p>
+  <p class="legal">${BRAND}. Details typed into the pickup form stay on your device until you send them yourself. Vehicle imagery is illustrative. No vehicle maker is affiliated with or endorses this business.</p>
+  <details class="credits"><summary>3D model credits</summary><div><p>${CREDITS.map(([t, a, u]) => `<a href="${u}" rel="noopener" target="_blank">${t}</a> by ${a}`).join('; ')}. Licensed <a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>. Modified: compressed, recoloured, badges removed or covered, truck assembled with new wheels.</p></div></details>
 </footer>
 
 <div class="dock">${actions()}</div>
@@ -197,14 +220,32 @@ if (!reduced) {
   gsap.ticker.lagSmoothing(0);
 }
 
-/* ---------- Hologram (loaded after the text is on screen) ---------- */
-const stage = $('.hero .stage');
-import('./hologram.js').then(({ createHologram }) => {
-  const h = createHologram($('canvas', stage), { reduced });
-  if (!h) return stage.classList.add('no-gl');
-  stage.classList.add('live');
-  if (!reduced) gsap.to(h.uniforms.uBuild, { value: 4.4, duration: 2.6, delay: 0.5, ease: 'power2.inOut', onComplete: () => { h.uniforms.uBuild.value = 40; } });
-}).catch(() => stage.classList.add('no-gl'));
+/* ---------- 3D stages (loaded after the text is on screen) ---------- */
+const stage = $('.hero .stage'), garage = $('.garage-stage');
+const stages = import('./hologram.js').then(({ createStage }) => {
+  const hero = createStage($('canvas', stage), { kind: 'rig', reduced });
+  if (!hero) throw new Error('no webgl');
+  hero.load.then(() => stage.classList.add('live')).catch((err) => { console.error(err); stage.classList.add('no-gl'); });
+  if (!reduced) ScrollTrigger.create({ trigger: '.hero', start: 'top top', end: 'bottom top', onUpdate: (t) => hero.setPull(t.progress) });
+  return createStage;
+});
+stages.catch(() => { stage.classList.add('no-gl'); garage.classList.add('no-gl'); });
+// The showroom only loads when the visitor gets near it.
+const garageIO = new IntersectionObserver(([e]) => {
+  if (!e.isIntersecting) return; garageIO.disconnect();
+  stages.then((createStage) => {
+    const room = createStage($('canvas', garage), { kind: 'car', car: 'pagani', reduced });
+    room.load.then(() => garage.classList.add('live')).catch(() => garage.classList.add('no-gl'));
+    $$('.garage-tabs button').forEach((b) => b.addEventListener('click', () => {
+      $$('.garage-tabs button').forEach((o) => o.setAttribute('aria-pressed', o === b));
+      const word = $('.garage-word'); word.textContent = $('strong', b).textContent;
+      if (!reduced) word.animate([{ opacity: 0, translate: '12% 0' }, { opacity: 1, translate: '0 0' }], { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)' });
+      garage.classList.add('busy');
+      room.setCar(b.dataset.car).catch(() => toast('That model could not load. Please try again.')).finally(() => garage.classList.remove('busy'));
+    }));
+  }).catch(() => {});
+}, { rootMargin: '600px' });
+garageIO.observe(garage);
 
 /* ---------- Slideshow ---------- */
 const slides = $$('.slide'), dots = $$('.dots button'), shows = $('.shows'), pause = $('.pause');
@@ -231,20 +272,31 @@ new IntersectionObserver(([e]) => { seen = e.isIntersecting; play(); }, { thresh
 
 /* ---------- Services stage ---------- */
 let active = -1;
-const orbScene = $('.orb-scene'), orbIco = $('.orb-ico'), orbName = $('.orb-name'), items = $$('.svc-item');
+const frameScene = $('.frame-scene'), frameIco = $('.frame-ico'), frameName = $('.frame-name'), items = $$('.svc-item');
 function activate(i) {
   if (i === active) return; active = i;
   const s = SERVICES[i];
   items.forEach((el, k) => el.classList.toggle('on', k === i));
-  const layer = document.createElement('div'); layer.className = 'layer'; layer.innerHTML = scene(s.scene);
-  orbScene.append(layer); while (orbScene.children.length > 2) orbScene.firstChild.remove();
-  orbIco.innerHTML = icon(s.icon, 'draw'); orbName.textContent = s.name;
+  const layer = document.createElement('div'); layer.className = 'layer'; layer.innerHTML = photo(s.scene);
+  layer.style.setProperty('--pan', `${[25, 50, 75][i % 3]}%`);
+  frameScene.append(layer); while (frameScene.children.length > 2) frameScene.firstChild.remove();
+  frameIco.innerHTML = icon(s.icon, 'draw'); frameName.textContent = s.name;
 }
 activate(0);
 items.forEach((el, i) => {
   ScrollTrigger.create({ trigger: el, start: 'top 55%', end: 'bottom 55%', onToggle: (t) => t.isActive && activate(i) });
   el.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && activate(i));
 });
+
+/* ---------- Anatomy: the pins and the list answer each other ---------- */
+const pins = $$('.pin'), reasons = $$('.reason');
+const point = (i) => { pins.forEach((p, k) => p.classList.toggle('on', k === i)); reasons.forEach((r, k) => r.classList.toggle('on', k === i)); };
+reasons.forEach((el, i) => {
+  el.addEventListener('pointerenter', () => point(i));
+  ScrollTrigger.create({ trigger: el, start: 'top 62%', end: 'bottom 62%', onToggle: (t) => t.isActive && point(i) });
+});
+pins.forEach((p, i) => p.addEventListener('pointerenter', () => point(i)));
+point(0);
 
 /* ---------- Pause off-screen artwork ---------- */
 const artIO = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('offscreen', !e.isIntersecting)), { rootMargin: '10%' });
@@ -273,12 +325,14 @@ else {
   gsap.timeline()
     .to(boot, { clipPath: 'inset(0 0 100% 0)', duration: 0.9, delay: 0.7, ease: 'expo.inOut', onComplete: () => boot.remove() })
     .from('h1 .w > span', { yPercent: 115, rotate: 6, duration: 1.1, stagger: 0.07, ease: 'expo.out' }, '-=0.45')
-    .from('h1', { fontStretch: '60%', duration: 1.6, ease: 'expo.out' }, '<')
-    .from('.pickup, .arrival, .desc, .hero-copy .actions', { autoAlpha: 0, x: -34, duration: 0.8, stagger: 0.09, ease: 'power3.out' }, '<0.25')
+    .from('h1', { fontStretch: '62%', duration: 1.8, ease: 'expo.out' }, '<')
+    .from('.pickup, .arrival, .desc, .hero-copy .actions, .turn', { autoAlpha: 0, x: -34, duration: 0.8, stagger: 0.09, ease: 'power3.out' }, '<0.25')
     .from('.ribbon', { xPercent: (i) => (i ? -60 : 60), autoAlpha: 0, duration: 1.4, ease: 'expo.out' }, '<');
 
   const mm = gsap.matchMedia();
-  gsap.to('.hero .horizon', { yPercent: 18, scale: 1.12, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
+  gsap.fromTo('.garage-word', { xPercent: 14 }, { xPercent: -14, ease: 'none', scrollTrigger: { trigger: '.garage', start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
+  gsap.fromTo('.anatomy figure', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', ease: 'none', scrollTrigger: { trigger: '.anatomy', start: 'top 90%', end: 'top 30%', scrub: 0.5 } });
+  $$('.foot-scene .photo, .tunnel-art .photo').forEach((el) => gsap.fromTo(el, { scale: 1.22 }, { scale: 1.01, ease: 'none', scrollTrigger: { trigger: el.parentElement, start: 'top bottom', end: 'bottom top', scrub: true } }));
   gsap.fromTo('.statement .w > span', { opacity: 0.12 }, { opacity: 1, stagger: 0.1, ease: 'none', scrollTrigger: { trigger: '.statement', start: 'top 75%', end: 'bottom 60%', scrub: true } });
   gsap.fromTo('.shows', { clipPath: 'inset(14% 9% round 220px)' }, { clipPath: 'inset(0% 0% round 0px)', ease: 'none', scrollTrigger: { trigger: '.shows', start: 'top bottom', end: 'top 12%', scrub: true } });
   gsap.fromTo('.k1', { xPercent: 4, fontStretch: '55%' }, { xPercent: -40, fontStretch: '145%', ease: 'none', scrollTrigger: { trigger: '.kinetic', start: 'top bottom', end: 'bottom top', scrub: 0.6 } });
@@ -302,8 +356,8 @@ else {
       onUpdate: ({ progress }) => {
         path.style.strokeDashoffset = 1 - progress;
         const a = path.getPointAtLength(L * progress), b = path.getPointAtLength(Math.min(L, L * progress + 4)), box = path.ownerSVGElement.getBoundingClientRect();
-        const ang = Math.atan2((b.y - a.y) * box.height / 240, (b.x - a.x || 0.01) * box.width / 1000);
-        truck.style.transform = `translate(${a.x / 1000 * box.width}px, ${a.y / 240 * box.height}px) translate(-50%,-92%) rotate(${progress > 0.995 ? 0 : ang}rad)`;
+        const ang = Math.atan2((b.y - a.y) * box.height / 240, (b.x - a.x || 0.01) * box.width / 1000) - Math.PI / 2;
+        truck.style.transform = `translate(${a.x / 1000 * box.width}px, ${a.y / 240 * box.height}px) translate(-50%,-50%) rotate(${progress > 0.995 ? -Math.PI / 2 : ang}rad)`;
         steps.forEach((s, i) => s.classList.toggle('on', progress >= i / steps.length - 0.01));
       },
     });
@@ -319,7 +373,7 @@ else {
 
 /* Pointer light on desktop */
 if (matchMedia('(pointer: fine)').matches && !reduced) {
-  $$('.reason-in, .svc-item, .btn').forEach((el) => el.addEventListener('pointermove', (e) => {
+  $$('.reason-in, .svc-item, .btn, .garage-tabs button').forEach((el) => el.addEventListener('pointermove', (e) => {
     const r = el.getBoundingClientRect();
     el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`);
   }));

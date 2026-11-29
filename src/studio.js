@@ -1,0 +1,213 @@
+// Shared photoreal studio: model loading, automotive materials, softbox lighting,
+// the recovery rig, and the scan that turns a hologram into the real vehicle.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const cache = new Map();
+export const loadModel = (name, onProgress) => {
+  if (!cache.has(name)) cache.set(name, loader.loadAsync(`/models/${name}.glb`, onProgress).then((g) => g.scene));
+  return cache.get(name).then((s) => s.clone(true));
+};
+
+// One uniform set drives the scan on every material that is patched.
+export const createScan = () => ({
+  uScan: { value: 20 },      // everything behind this plane (world z') is real
+  uBand: { value: -40 },     // a thin light band that keeps passing over the vehicle
+  uAxis: { value: new THREE.Vector3(0, 0, 1) },
+});
+
+function patch(mat, scan) {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, scan);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvScanW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vScanW; uniform float uScan; uniform float uBand; uniform vec3 uAxis;')
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+        float s = dot(vScanW, uAxis);
+        vec3 ice = vec3(0.50, 0.86, 1.0);
+        if (s > uScan) {
+          float rim = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.0);
+          vec3 g3 = abs(fract(vScanW * 9.0) - 0.5);
+          float grid = max(max(smoothstep(0.455, 0.5, g3.y), smoothstep(0.47, 0.5, g3.z) * 0.6), smoothstep(0.47, 0.5, g3.x) * 0.4);
+          gl_FragColor = vec4(vec3(0.035, 0.11, 0.18) + ice * (rim * 1.7 + grid * 1.1), 1.0);
+        }
+        float edge = exp(-abs(s - uScan) * 22.0) + exp(-abs(s - uBand) * 16.0) * 0.35;
+        gl_FragColor.rgb += ice * edge;`);
+  };
+  mat.customProgramCacheKey = () => 'scan';
+}
+
+const paint = (color, extra = {}) => new THREE.MeshPhysicalMaterial({
+  color, metalness: 0.55, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, ...extra,
+});
+
+// Replace or tune materials by name; every material is cloned so shared models stay independent.
+export function dress(root, rules = [], scan) {
+  const seen = new Map();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const src = o.material;
+    if (!seen.has(src)) {
+      const rule = rules.find(([re]) => re.test(src.name));
+      let m = rule ? rule[1](src) : src.clone();
+      m.name = src.name;
+      if (m.isMeshStandardMaterial) m.envMapIntensity = 1.15;
+      if (scan) patch(m, scan);
+      seen.set(src, m);
+    }
+    o.material = seen.get(src);
+  });
+  return root;
+}
+
+const glass = () => new THREE.MeshPhysicalMaterial({ color: '#05070a', metalness: 0.9, roughness: 0.04, clearcoat: 1 });
+const keepNormal = (make) => (src) => { const m = make(); if (src.normalMap) m.normalMap = src.normalMap; return m; };
+
+export const LOOKS = {
+  pagani: [[/^PAG_HUAYRA_PAINT/, keepNormal(() => paint('#8e0610'))]],
+  porsche: [[/EXT_Carpaint(\.|_Plastic)/i, keepNormal(() => paint('#c9ccd1', { metalness: 0.85, roughness: 0.28 }))]],
+  ferrari: [[/F40_Skin/, (s) => { const m = s.clone(); m.roughness = 0.24; m.metalness = 0.35; return m; }]],
+  ghost: [[/primary_paint/, () => paint('#04060b', { metalness: 0.7, roughness: 0.22 })], [/secondary_paint/, () => paint('#a9acb0', { metalness: 1, roughness: 0.28 })]],
+  actros: [
+    [/^actros_body/, keepNormal(() => paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }))],
+    [/glass/i, glass],
+    [/porno/, (s) => { const m = s.clone(); m.color = new THREE.Color('#4a4f58'); m.metalness = 0.6; m.roughness = 0.4; m.polygonOffset = true; m.polygonOffsetFactor = 2; m.polygonOffsetUnits = 4; return m; }],
+  ],
+  deck: [[/./, () => new THREE.MeshStandardMaterial({ color: '#2a2e34', metalness: 0.85, roughness: 0.42 })]],
+};
+
+export async function loadCar(name, scan) {
+  const car = dress(await loadModel(name), LOOKS[name], scan);
+  // Normalise: real-world length, wheels on y = 0, centred, nose towards +z.
+  const box = new THREE.Box3().setFromObject(car), size = box.getSize(new THREE.Vector3());
+  const target = { pagani: 4.6, porsche: 4.55, ferrari: 4.45, ghost: 5.4 }[name] || 4.6;
+  const k = target / Math.max(size.x, size.z);
+  car.scale.multiplyScalar(k);
+  box.setFromObject(car);
+  const c = box.getCenter(new THREE.Vector3());
+  car.position.sub(new THREE.Vector3(c.x, box.min.y, c.z));
+  const g = new THREE.Group(); g.add(car); g.userData.size = box.getSize(new THREE.Vector3());
+  return g;
+}
+
+const lathe = (pts, mat, seg = 48) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), mat); m.rotation.z = -Math.PI / 2; return m; };
+function truckWheel(width, scan) {
+  const rubber = new THREE.MeshStandardMaterial({ color: '#0b0c0e', roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
+  const alloy = new THREE.MeshStandardMaterial({ color: '#aeb4bd', roughness: 0.26, metalness: 1, side: THREE.DoubleSide });
+  const dark = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.55, metalness: 0.7 });
+  [rubber, alloy, dark].forEach((m) => patch(m, scan || createScan()));
+  const g = new THREE.Group(), h = width / 2;
+  const tread = [[0.345, -h * 0.82], [0.42, -h], [0.5, -h * 0.9], [0.54, -h * 0.66]];
+  for (let i = 0; i < 4; i++) { const a = -h * 0.62 + i * h * 0.41; tread.push([0.54, a], [0.515, a + h * 0.05], [0.54, a + h * 0.1]); }
+  tread.push([0.54, h * 0.66], [0.5, h * 0.9], [0.42, h], [0.345, h * 0.82]);
+  g.add(lathe(tread, rubber));
+  g.add(lathe([[0.35, h * 0.84], [0.33, h * 0.92], [0.3, h * 0.7], [0.27, h * 0.34], [0.19, h * 0.3], [0.17, h * 0.62], [0.11, h * 0.68], [0.09, h * 0.98], [0, h]], alloy));
+  g.add(lathe([[0.35, -h * 0.8], [0.35, h * 0.28], [0, h * 0.28]], dark));
+  const hole = new THREE.CylinderGeometry(0.036, 0.036, 0.02, 14), nut = new THREE.CylinderGeometry(0.017, 0.017, 0.05, 8);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const o = new THREE.Mesh(hole, dark); o.rotation.z = Math.PI / 2; o.position.set(h * 0.5, Math.cos(a) * 0.24, Math.sin(a) * 0.24); g.add(o);
+    const n = new THREE.Mesh(nut, alloy); n.rotation.z = Math.PI / 2; n.position.set(h * 0.7, Math.cos(a + 0.31) * 0.135, Math.sin(a + 0.31) * 0.135); g.add(n);
+  }
+  return g;
+}
+
+// Mercedes cab and chassis + flatbed deck + a car sitting on the deck.
+export async function buildRig(scan, carName = 'pagani', onProgress) {
+  const [cabRaw, deckRaw, car] = await Promise.all([loadModel('actros', onProgress), loadModel('deck'), loadCar(carName, scan)]);
+  const rig = new THREE.Group();
+  const cab = dress(cabRaw, LOOKS.actros, scan);
+  cab.updateMatrixWorld(true);
+  const drop = [];
+  cab.traverse((o) => {
+    if (!o.isMesh) return;
+    const bb = new THREE.Box3().setFromObject(o);
+    if (/semi_frame/.test(o.material.name) || bb.max.y > 5 || bb.min.x < -2.5) drop.push(o);   // stray helper pieces
+  });
+  drop.forEach((o) => o.removeFromParent());
+  cab.updateMatrixWorld(true);
+  // Blank plates over the maker's emblem and lettering: the site shows no vehicle logos.
+  const probe = new THREE.Raycaster();
+  const cover = (x, y, w, h, mat) => {
+    let z = -99;
+    for (const fx of [-0.45, 0, 0.45]) for (const fy of [-0.45, 0, 0.45]) {
+      probe.set(new THREE.Vector3(x + fx * w, y + fy * h, 8), new THREE.Vector3(0, 0, -1));
+      const hit = probe.intersectObject(cab, true)[0]; if (hit) z = Math.max(z, hit.point.z);
+    }
+    const s = new THREE.Shape(), r = h / 2, a = w / 2 - r;
+    s.absarc(a, 0, r, -Math.PI / 2, Math.PI / 2); s.absarc(-a, 0, r, Math.PI / 2, Math.PI * 1.5);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 });
+    patch(mat, scan || createScan());
+    const plate = new THREE.Mesh(geo, mat); plate.position.set(x, y, z - 0.012); rig.add(plate);
+  };
+  cover(0, 1.76, 1.04, 0.47, paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }));
+  cover(0.67, 1.925, 0.46, 0.13, paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }));
+  cover(0, 2.2, 0.14, 0.14, paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }));
+  // The cab model ships without wheels, so fit them at its three axles.
+  for (const [z, w] of [[1.58, 0.42], [-0.77, 0.62], [-2.37, 0.62]]) {
+    for (const side of [-1, 1]) { const wh = truckWheel(w, scan); wh.position.set(side * (1.22 - w / 2), 0.54, z); wh.scale.x = side; rig.add(wh); }
+  }
+  rig.add(cab);
+
+  const deck = dress(deckRaw, LOOKS.deck, scan);
+  const turn = new THREE.Group(); turn.add(deck); turn.rotation.y = Math.PI / 2;
+  const holder = new THREE.Group(); holder.add(turn);
+  let b = new THREE.Box3().setFromObject(holder);
+  const s = b.getSize(new THREE.Vector3());
+  holder.scale.set(2.5 / s.x, 6.9 / s.z * 0.92, 6.9 / s.z);
+  b = new THREE.Box3().setFromObject(holder);
+  holder.position.set(-(b.min.x + b.max.x) / 2, 0.78 - b.min.y, 0.18 - b.max.z);
+  rig.add(holder); rig.updateMatrixWorld(true);
+
+  // Find the deck surface under both axles so the car sits on it at the right angle.
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  const height = (z) => {
+    const hits = [-0.75, 0.75, -0.3, 0.3].map((x) => { ray.set(new THREE.Vector3(x, 8, z), down); return ray.intersectObject(holder, true)[0]?.point.y; }).filter((y) => y !== undefined);
+    return hits.length ? Math.max(...hits) : 1.4;
+  };
+  const mid = -2.55, front = height(mid + 1.4), back = height(mid - 1.4);
+  car.position.set(0, (front + back) / 2 + 0.01, mid);
+  car.rotation.x = Math.atan2(back - front, 2.8);
+  rig.add(car);
+
+  const centre = new THREE.Box3().setFromObject(cab).union(new THREE.Box3().setFromObject(holder));
+  const mz = (centre.min.z + centre.max.z) / 2;
+  const root = new THREE.Group(); rig.position.z = -mz; root.add(rig);
+  return root;
+}
+
+// A dark studio with long softboxes: this is what gives paint its premium reflections.
+export function studioEnvironment(renderer, { warm = '#ffd9a8', cool = '#bcd9ff', sky = '#06080c' } = {}) {
+  const room = new THREE.Scene(); room.background = new THREE.Color(sky);
+  const panel = (w, h, color, power, pos) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(...pos); m.lookAt(0, 0, 0); room.add(m);
+  };
+  panel(16, 5, '#ffffff', 3.2, [0, 11, 0]);
+  panel(18, 1.3, cool, 5, [-10, 4, 2]);
+  panel(18, 1.0, warm, 4.5, [10, 3, -3]);
+  panel(8, 2.4, '#ffffff', 2.2, [2, 4, 12]);
+  panel(10, 0.7, cool, 3, [-3, 1.2, -12]);
+  panel(40, 40, '#11151c', 1, [0, -8, 0]);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const tex = pm.fromScene(room, 0.025).texture; pm.dispose();
+  return tex;
+}
+
+export function glowTexture(inner, outer = 'rgba(0,0,0,0)') {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  g.addColorStop(0, inner); g.addColorStop(1, outer); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+export const flat = (w, h, material, y) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  m.rotation.x = -Math.PI / 2; m.position.y = y; return m;
+};
+export const contactShadow = (w, l, y = 0.012, o = 0.9) =>
+  flat(w, l, new THREE.MeshBasicMaterial({ map: glowTexture(`rgba(0,0,0,${o})`), transparent: true, depthWrite: false }), y);
