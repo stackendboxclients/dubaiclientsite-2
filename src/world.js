@@ -14,8 +14,8 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   const lowEnd = Math.min(innerWidth, innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const small = () => innerWidth < 1024;
-  // Draw at no less than 1.5x so thin lines and panel edges stay smooth on ordinary screens.
-  const wanted = () => Math.min(1.5, Math.max(1, devicePixelRatio));
+  // Keep antialiasing, while avoiding excess pixel work on small/high-density screens.
+  const wanted = () => Math.min(lowEnd ? 1.25 : 1.5, Math.max(1, devicePixelRatio));
   let ratio = wanted(), slow = 0;
   renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -72,15 +72,57 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     for (let row = 6; row < 1020; row += 16) { x.fillStyle = 'rgba(90,150,210,.16)'; x.fillRect(0, row + 12, 256, 1); for (let col = 8; col < 248; col += 20) if (rnd() > 0.66) { x.fillStyle = rnd() > 0.8 ? '#ffd08a' : tint; x.globalAlpha = 0.25 + rnd() * 0.75; x.fillRect(col, row, 13, 7); x.globalAlpha = 1; } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
   }
-  const facades = ['#7fd4ff', '#bfe6ff', '#4fb2f0'].map((t) => new THREE.MeshBasicMaterial({ map: windows(t), toneMapped: false }));
-  const cap = new THREE.MeshBasicMaterial({ color: '#0a1626' });
+  // GPU-batched Dubai-style towers. The central road remains clear on both sides.
+  // The same travel uniform moves every building, avoiding per-building JS updates.
+  const cityMaterial = (material) => {
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.cityTravel = travel;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float cityTravel;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+          #ifdef USE_INSTANCING
+            vec4 cityWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+            float originZ = instanceMatrix[3].z;
+            cityWorld.z += mod(originZ + 75.0 + cityTravel, 150.0) - 75.0 - originZ;
+            mvPosition = viewMatrix * cityWorld;
+            gl_Position = projectionMatrix * mvPosition;
+          #endif`);
+    };
+    material.customProgramCacheKey = () => 'batched-dubai-city';
+    return material;
+  };
+  const facades = ['#7fd4ff', '#bfe6ff', '#4fb2f0'].map((t) => cityMaterial(new THREE.MeshBasicMaterial({ map: windows(t), toneMapped: false })));
+  const cap = cityMaterial(new THREE.MeshBasicMaterial({ color: '#0a1626' }));
   const unit = new THREE.BoxGeometry(1, 1, 1), crown = new THREE.CylinderGeometry(0.02, 0.5, 1, 4);
+  const blocks = [[], [], []], rooftops = [], spires = [];
   for (let i = 0; i < 70; i++) {
-    const w = 2 + rnd() * 3, h = 4 + rnd() * rnd() * 24, f = facades[i % 3];
-    const b = new THREE.Group(); const tower = new THREE.Mesh(unit, [f, f, cap, cap, f, f]); tower.scale.set(w, h, w); tower.position.y = h / 2; b.add(tower);
-    if (i % 4 === 0) { const top = new THREE.Mesh(crown, cap); top.scale.set(w * 1.35, h * 0.22, w * 1.35); top.position.y = h * 1.11; top.rotation.y = Math.PI / 4; b.add(top); }
-    b.position.set((i % 2 ? 1 : -1) * (21 + rnd() * 38), 0, -75 + rnd() * 150); city.add(b);
+    const w = 2 + rnd() * 3, height = 5 + rnd() * rnd() * 24;
+    const x = (i % 2 ? 1 : -1) * (11 + rnd() * 24), z = -75 + rnd() * 150;
+    // Receding setbacks and slender crowns evoke Dubai's skyline without copying a model.
+    const tiers = i % 10 === 0 ? 6 : i % 4 === 0 ? 3 : 1;
+    for (let tier = 0; tier < tiers; tier++) {
+      const h = tiers === 1 ? height : height / tiers * (tier === 0 ? 1.25 : 1);
+      const y = tiers === 1 ? h / 2 : height / tiers * tier + h / 2;
+      const width = w * (1 - tier / (tiers + 1) * .7);
+      blocks[i % 3].push([x, y, z, width, h, width]);
+      rooftops.push([x, y + h / 2, z, width, .06, width]);
+    }
+    if (tiers > 1) spires.push([x, height + height * .12, z, w * .55, height * .28, w * .55]);
   }
+  const instance = new THREE.Object3D();
+  const batch = (geometry, material, transforms) => {
+    const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+    transforms.forEach(([x, y, z, w, h, d], i) => {
+      instance.position.set(x, y, z); instance.scale.set(w, h, d); instance.updateMatrix();
+      mesh.setMatrixAt(i, instance.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    // Shader movement wraps the street, so its bounds cannot be inferred from static matrices.
+    mesh.frustumCulled = false;
+    city.add(mesh);
+  };
+  blocks.forEach((transforms, i) => batch(unit, facades[i], transforms));
+  batch(unit, cap, rooftops); batch(crown, cap, spires);
   const N = small() ? 350 : 900, pos = new Float32Array(N * 3);
   for (let i = 0; i < N; i++) pos.set([(rnd() - 0.5) * 44, rnd() * 13, (rnd() - 0.5) * 60], i * 3);
   const moteGeo = new THREE.BufferGeometry(); moteGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -205,9 +247,9 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   for (const part of [holder, first]) { part.position.sub(hinge); bed.add(part); }
   stage.add(truck);
   truck.add(contactShadow(4.6, 12, 0.02, 0.85));
-  const edges = hologramEdges(truck, scan);
+  const edges = hologramEdges(truck, scan, first);
   const cars = { pagani: first };
-  const carEdges = { pagani: hologramEdges(first, carScan) };
+  const carEdges = { pagani: hologramEdges(first, scan) };
   const zOff = rig.position.z;
   const rear = new THREE.Box3().setFromObject(rig).min.z - zOff;
   for (const x of [-0.95, 0.95]) {
@@ -222,6 +264,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     if (cars[name] || pending[name]) return;
     pending[name] = loadCar(name, carScan).then((c) => {
       c.rotation.x = pitch; c.visible = false; bed.add(c); cars[name] = c; carEdges[name] = hologramEdges(c, carScan);
+      carEdges[name].show(wasHolo ?? true);
       if (reduced) draw(0.016, 4);
     }).catch(() => { delete pending[name]; });
   }
@@ -229,6 +272,9 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   // ---------- State, loop ----------
   const target = { ...DEFAULT }, now = { ...DEFAULT, holo: 1, dist: 30, yaw: -2.2 };
   let loadClock = 0, shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
+  const scanDirection = new THREE.Vector3(), dentPosition = new THREE.Vector3(), routePosition = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0), nightColor = new THREE.Color('#03060b'), sandColor = new THREE.Color('#241318');
+  let labelWidths = [], viewWidth = 0, viewHeight = 0;
   function draw(dt, t) {
     if (t0 === null) t0 = t;
     const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2 * (target.pace || 1));
@@ -251,13 +297,14 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     const intro = reduced ? 1 : smooth(span(t - t0, 2.6, 5.4));
     const share = Math.max(hold ? 1 : 0, now.holo);
     const real = Math.min(intro, 1 - share, swap < 1 ? swap : 1);
-    const dir = new THREE.Vector3(Math.sin(stage.rotation.y), 0, Math.cos(stage.rotation.y));
-    scan.uAxis.value.copy(dir);
+    scanDirection.set(Math.sin(stage.rotation.y), 0, Math.cos(stage.rotation.y));
+    scan.uAxis.value.copy(scanDirection);
     scan.uScan.value = real >= 0.995 ? 99 : -7.5 + 15 * real;
     scan.uBand.value = -99;
     const holo = real < 0.995;
-    wasHolo = holo;
-    edges.show(holo); Object.values(carEdges).forEach((e) => e.show(holo));
+    if (holo !== wasHolo) {
+      edges.show(holo); Object.values(carEdges).forEach((e) => e.show(holo)); wasHolo = holo;
+    }
 
     // Loading: approach on the ground, climb the ramp, slide to the securing position.
     const car = cars[shown], L = now.load;
@@ -291,14 +338,14 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
       if (g.visible) g.scale.setScalar(0.7 + 0.3 * w);
     }
     // The damaged corner follows the car so the crumple stays on its nose.
-    const dentAt = new THREE.Vector3(0.75, y + 0.65, z + 1.9 + zOff).applyAxisAngle(new THREE.Vector3(0, 1, 0), stage.rotation.y);
-    carScan.uDentAt.value.copy(dentAt); carScan.uDent.value = damaged;
+    dentPosition.set(0.75, y + 0.65, z + 1.9 + zOff).applyAxisAngle(up, stage.rotation.y);
+    carScan.uDentAt.value.copy(dentPosition); carScan.uDent.value = damaged;
     puffs.forEach((s, i) => { const p = (t * 0.28 + i / puffs.length) % 1; s.position.set(0.5 + Math.sin(i * 3 + t) * 0.35 * p, y + 0.9 + p * 3.2, z + 1.7 + zOff + Math.cos(i * 5) * 0.4); s.scale.setScalar(0.4 + p * 2.1); s.material.opacity = Math.sin(p * Math.PI) * 0.55 * smoke.userData.w; });
     wreck.children.forEach((m) => { m.position.z = -11 + (m.id % 9) * 0.16 + zOff * 0.2 + Math.cos(m.id * 3.1) * 2.2; });
     triangle.material.emissiveIntensity = 0.8 + Math.abs(Math.sin(t * 5)) * 1.8;
     const gp = grainGeo.attributes.position; if (desert.visible) { for (let i = 0; i < 500; i++) { let gx = gp.getX(i) + dt * (2 + (i % 7)); if (gx > 15) gx = -15; gp.setX(i, gx); } gp.needsUpdate = true; }
     const sandW = desert.userData.w;
-    scene.background.set('#03060b').lerp(new THREE.Color('#241318'), sandW); scene.fog.color.copy(scene.background);
+    scene.background.copy(nightColor).lerp(sandColor, sandW); scene.fog.color.copy(scene.background);
     ground.visible = sandW < 0.5; city.visible = sandW < 0.4 && fx.pillars.userData.w < 0.4;
     crate.position.set(0, y + 1.02, z + zOff * 0);
     // Effects authored around the rig follow its offset.
@@ -321,13 +368,12 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
       tube.geometry.setDrawRange(0, Math.floor(clamp(routes.userData.w * 1.2) * tube.geometry.index.count / 36) * 36);
     });
 
-    city.children.forEach((b) => { b.position.z = ((b.position.z + 70 + (reduced ? 0 : dt * now.speed * 3)) % 140) - 70; });
     const a = moteGeo.attributes.position;
     for (let i = 0; i < N; i++) { let my = a.getY(i) + dt * (0.12 + (i % 7) * 0.05); if (my > 13) my = 0; a.setY(i, my); let mz = a.getZ(i) + dt * now.speed * (i % 5) * 0.5; if (mz > 30) mz = -30; a.setZ(i, mz); }
     a.needsUpdate = true;
 
     // Camera, with a screen-space shift so the truck can sit beside the text.
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const w = viewWidth, h = viewHeight;
     const fit = camera.aspect < 1 ? Math.min(2.5, 1.12 / camera.aspect) : Math.max(1, 1.5 / camera.aspect);
     camera.position.set(px * 1.8, now.h * fit * 0.85 - py * 1.2, now.dist * fit);
     camera.lookAt(0, now.look, 0);
@@ -335,20 +381,20 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     renderer.render(scene, camera);
     const shownRoutes = routes.userData.w || 0;
     labels.forEach((el, i) => {
-      const v = arcs[i].curve.v2.clone().project(camera), on = shownRoutes > 0.6 && v.z < 1;
+      const v = routePosition.copy(arcs[i].curve.v2).project(camera), on = shownRoutes > 0.6 && v.z < 1;
       el.style.opacity = on ? '1' : '0';
       if (!on) return;
-      const x = Math.min(w - el.offsetWidth / 2 - 8, Math.max(el.offsetWidth / 2 + 8, (v.x * 0.5 + 0.5) * w));
+      const x = Math.min(w - labelWidths[i] / 2 - 8, Math.max(labelWidths[i] / 2 + 8, (v.x * 0.5 + 0.5) * w));
       const sy = Math.min(h * 0.6, Math.max(96, (-v.y * 0.5 + 0.5) * h));
       el.style.transform = `translate3d(${x}px, ${sy}px, 0) translate(-50%, -100%)`;
     });
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (reduced) draw(0.016, 4); }
+  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; viewWidth = w; viewHeight = h; labelWidths = labels.map((el) => el.offsetWidth); renderer.setSize(w, h, false); camera.aspect = w / h; city.scale.x = camera.aspect < 1 ? .5 : 1; camera.updateProjectionMatrix(); if (reduced) draw(0.016, 4); }
   const loop = (ms) => {
     raf = 0; const gap = last ? (ms - last) / 1000 : 0.016; last = ms;
     // If frames run slow, render fewer pixels instead of stuttering.
-    slow = gap > 0.04 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 90 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); renderer.setPixelRatio(ratio); resize(); slow = 0; }
+    slow = gap > 0.026 ? slow + 1 : Math.max(0, slow - 1);
+    if (slow > 24 && ratio > 1) { ratio = Math.max(1, ratio - 0.15); renderer.setPixelRatio(ratio); resize(); slow = 0; }
     draw(Math.min(0.05, gap), ms / 1000); queue();
   };
   const queue = () => { if (alive && !raf && !document.hidden && !reduced) raf = requestAnimationFrame(loop); };

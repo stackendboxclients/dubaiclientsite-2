@@ -22,7 +22,7 @@ export const createScan = () => ({
 });
 
 // Glowing feature lines that exist only on the not-yet-materialised side of the scan.
-export function hologramEdges(root, scan) {
+export function hologramEdges(root, scan, exclude = null) {
   const mat = new THREE.LineBasicMaterial({ color: '#9fe9ff', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, scan);
@@ -37,7 +37,9 @@ export function hologramEdges(root, scan) {
   };
   mat.customProgramCacheKey = () => 'holo-edges';
   const meshes = [], lines = [], shared = new Map();
-  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  const excluded = new Set();
+  exclude?.traverse((o) => excluded.add(o));
+  root.traverse((o) => { if (o.isMesh && !excluded.has(o)) meshes.push(o); });
   for (const m of meshes) {
     if (!shared.has(m.geometry)) shared.set(m.geometry, new THREE.EdgesGeometry(m.geometry, 44));
     const l = new THREE.LineSegments(shared.get(m.geometry), mat);

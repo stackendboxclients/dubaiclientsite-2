@@ -177,7 +177,7 @@ const screens = $$('.screen');
 let world = null, active = screens[0], carryIndex = 0;
 const carryState = () => ({ ...side(), yaw: [-0.85, -1.4, -1.2, -1.15][carryIndex], dist: carryIndex === 2 ? 17 : 19, h: 4.8, car: CARRY_CARS[carryIndex], speed: 2, fx: carryIndex === 2 ? ['straps'] : [] });
 const STATES = {
-  hero: () => ({ ...side(), yaw: -0.95, dist: 21, h: 5, speed: 2 }),
+  hero: () => ({ ...side(), y: wide() ? 0.075 : -0.14, yaw: -0.95, dist: 21, h: 5, speed: 2 }),
   statement: () => ({ x: 0, y: 0.2, yaw: -1.57, dist: 28, h: 3.6, holo: 1, speed: 7, dim: 0.9 }),
   recovery: () => ({ ...side(), yaw: -2.5, dist: 26, h: 6, load: 0, speed: 8, fx: ['pin'] }),
   carry: carryState,
@@ -289,12 +289,19 @@ import('./world.js')
 
 /* ---------- Tow rope: pays out as the page is scrolled ---------- */
 const tow = $('.tow'), rope = $('.tow-rope'), hook = $('.tow-hook');
-let queued = false;
+let queued = false, scrollMax = 0, ropeRoom = 0;
+function measureRig() {
+  scrollMax = Math.max(0, root.scrollHeight - innerHeight);
+  ropeRoom = Math.max(0, tow.clientHeight - rope.offsetTop - hook.offsetHeight - 18);
+  rig();
+}
 function rig() {
   queued = false;
-  const max = root.scrollHeight - innerHeight, p = max > 0 ? Math.min(1, scrollY / max) : 0;
-  const len = 14 + p * Math.max(0, tow.clientHeight - rope.offsetTop - hook.offsetHeight - 18);
-  rope.style.height = `${len}px`; hook.style.transform = `translateY(${len - 14}px)`;
+  const p = scrollMax > 0 ? Math.min(1, scrollY / scrollMax) : 0;
+  const len = 14 + p * ropeRoom;
+  rope.style.transform = `scaleY(${len / 14})`; hook.style.transform = `translate3d(0, ${len - 14}px, 0)`;
 }
 addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(rig); } }, { passive: true });
-addEventListener('resize', rig); rig();
+addEventListener('resize', measureRig);
+new ResizeObserver(measureRig).observe(document.body);
+measureRig();

@@ -6,8 +6,8 @@
   color-scheme: dark;
 }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-/* One section fills one screen, and scrolling settles on it. */
-html { background: var(--night); scroll-snap-type: y mandatory; overflow-x: hidden; }
+/* Keep the full-screen scenes, with uninterrupted native scrolling between them. */
+html { background: var(--night); scroll-snap-type: none; overflow-x: hidden; }
 body { overflow-x: clip; font: 600 16px/1.52 var(--body); color: var(--soft); -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--gold); color: var(--night); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
@@ -80,6 +80,9 @@ h3 { font-size: clamp(1.7rem, min(4.1vw, 7.4vh), 4.4rem); }
 
 .hero { align-items: flex-end; cursor: grab; touch-action: pan-y; }
 .hero .panel { width: min(50%, 760px); }
+.hero .panel h1 { font-weight: 950; color: #f0f3f6; text-shadow: 0 2px 2px #000, 0 4px 22px #000; }
+.hero .panel .pickup, .hero .panel .arrival, .hero .panel .desc { font-weight: 900; text-shadow: 0 1px 2px #000, 0 2px 12px #000; }
+.hero .panel::before { background: radial-gradient(closest-side, rgb(1 3 7 / .97) 60%, rgb(1 3 7 / 0)); }
 .panel .pickup { color: var(--gold); font-weight: 800; }
 .panel .arrival { display: flex; align-items: center; gap: 11px; font-family: var(--display); font-size: clamp(1rem, min(1.8vw, 3.1vh), 1.6rem); color: var(--pearl); font-weight: 800; }
 .arrival i { width: 11px; height: 11px; border-radius: 50%; background: var(--red); animation: ping 1.6s ease-out infinite; flex: none; }
@@ -167,7 +170,7 @@ footer.screen { justify-content: center; text-align: center; background: rgb(3 6
 
 .tow { position: fixed; z-index: 30; top: 80px; bottom: 6px; right: 3px; width: 24px; pointer-events: none; }
 .tow-truck { display: block; width: 24px; height: 56px; object-fit: contain; }
-.tow-rope { position: absolute; top: 54px; left: 11px; width: 2.5px; height: 14px; background: repeating-linear-gradient(150deg, #e9edf1 0 2px, #6d737b 2px 4px, #2f3338 4px 5px); }
+.tow-rope { position: absolute; top: 54px; left: 11px; width: 2.5px; height: 14px; transform-origin: center top; will-change: transform; background: repeating-linear-gradient(150deg, #e9edf1 0 2px, #6d737b 2px 4px, #2f3338 4px 5px); }
 .tow-hook { position: absolute; top: 66px; left: 4px; width: 16px; height: 26px; will-change: transform; }
 .tow-hook svg { width: 100%; height: 100%; }
 
