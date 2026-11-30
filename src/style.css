@@ -391,3 +391,11 @@ button:disabled { cursor: wait; opacity: .65; }
 @media (prefers-reduced-motion: reduce) {
   .screen.recovery { height: auto; min-height: 0; }
 }
+
+/* Keep the canvas on its own compositor layer and let words settle promptly. */
+.world { contain: strict; transform: translateZ(0); height: 100lvh; bottom: auto; }
+.panel > * { transition-duration: .18s, .3s; }
+.w > span { transition-duration: .3s, .18s; transition-delay: calc(min(var(--i), 6) * 15ms); }
+@media (prefers-reduced-motion: reduce) {
+  .panel > *, .w > span { transition-duration: .01ms; transition-delay: 0s; }
+}

@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export const loadModel = (name, onProgress) => {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(`/models/${name}.glb`, onProgress).then((g) => g.scene));
+  if (!cache.has(name)) cache.set(name, loader.loadAsync(`/models/${name}.glb`, onProgress).then((g) => g.scene).catch((error) => { cache.delete(name); throw error; }));
   return cache.get(name).then((s) => s.clone(true));
 };
 
@@ -22,7 +23,7 @@ export const createScan = () => ({
 });
 
 // Glowing feature lines that exist only on the not-yet-materialised side of the scan.
-export function hologramEdges(root, scan, exclude = null) {
+export function hologramEdges(root, scan, exclude = null, prepared = null) {
   const mat = new THREE.LineBasicMaterial({ color: '#9fe9ff', transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, scan);
@@ -41,11 +42,58 @@ export function hologramEdges(root, scan, exclude = null) {
   exclude?.traverse((o) => excluded.add(o));
   root.traverse((o) => { if (o.isMesh && !excluded.has(o)) meshes.push(o); });
   for (const m of meshes) {
-    if (!shared.has(m.geometry)) shared.set(m.geometry, new THREE.EdgesGeometry(m.geometry, 44));
+    if (!shared.has(m.geometry)) shared.set(m.geometry, prepared?.get(m.geometry) || new THREE.EdgesGeometry(m.geometry, 44));
     const l = new THREE.LineSegments(shared.get(m.geometry), mat);
     l.renderOrder = 2; l.raycast = () => {}; m.add(l); lines.push(l);
   }
   return { show: (v) => lines.forEach((l) => { l.visible = v; }), dispose: () => { shared.forEach((g) => g.dispose()); mat.dispose(); } };
+}
+
+let edgeWorker = null, workerId = 0;
+const edgeJobs = new Map();
+function workerEdges(geometry) {
+  if (!edgeWorker) {
+    edgeWorker = new Worker(new URL('./edge-worker.js', import.meta.url), { type: 'module' });
+    edgeWorker.onmessage = ({ data }) => {
+      const job = edgeJobs.get(data.id);
+      if (!job) return;
+      edgeJobs.delete(data.id);
+      if (data.error) job.reject(new Error(data.error));
+      else {
+        const edges = new THREE.BufferGeometry();
+        edges.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+        job.resolve(edges);
+      }
+    };
+    edgeWorker.onerror = (event) => {
+      event.preventDefault();
+      edgeJobs.forEach((job) => job.reject(new Error('Outline worker unavailable.')));
+      edgeJobs.clear(); edgeWorker.terminate(); edgeWorker = null;
+    };
+  }
+  // Accessors handle quantized and interleaved glTF positions correctly.
+  const attribute = geometry.attributes.position, positions = new Float32Array(attribute.count * 3);
+  for (let i = 0; i < attribute.count; i++) { positions[i * 3] = attribute.getX(i); positions[i * 3 + 1] = attribute.getY(i); positions[i * 3 + 2] = attribute.getZ(i); }
+  const indices = geometry.index?.array.slice(), id = ++workerId;
+  return new Promise((resolve, reject) => {
+    edgeJobs.set(id, { resolve, reject });
+    try { edgeWorker.postMessage({ id, positions, indices }, [positions.buffer, ...(indices ? [indices.buffer] : [])]); }
+    catch (error) { edgeJobs.delete(id); reject(error); }
+  });
+}
+
+export async function prepareHologramEdges(root, scan, exclude = null) {
+  if (typeof Worker === 'undefined') return hologramEdges(root, scan, exclude);
+  const geometries = new Set(), prepared = new Map();
+  const excluded = new Set(); exclude?.traverse((mesh) => excluded.add(mesh));
+  root.traverse((mesh) => { if (mesh.isMesh && !excluded.has(mesh)) geometries.add(mesh.geometry); });
+  try {
+    for (const geometry of geometries) prepared.set(geometry, await workerEdges(geometry));
+    return hologramEdges(root, scan, exclude, prepared);
+  } catch {
+    prepared.forEach((geometry) => geometry.dispose());
+    return hologramEdges(root, scan, exclude);
+  }
 }
 
 function patch(mat, scan) {
@@ -147,11 +195,14 @@ export async function loadCar(name, scan) {
 }
 
 const lathe = (pts, mat, seg = 48) => { const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg), mat); m.rotation.z = -Math.PI / 2; return m; };
-function truckWheel(width, scan) {
+function wheelMaterials(scan) {
   const rubber = new THREE.MeshStandardMaterial({ color: '#0b0c0e', roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
   const alloy = new THREE.MeshStandardMaterial({ color: '#aeb4bd', roughness: 0.26, metalness: 1, side: THREE.DoubleSide });
   const dark = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.55, metalness: 0.7 });
   [rubber, alloy, dark].forEach((m) => patch(m, scan || createScan()));
+  return { rubber, alloy, dark };
+}
+function truckWheel(width, { rubber, alloy, dark }) {
   const g = new THREE.Group(), h = width / 2;
   const tread = [[0.345, -h * 0.82], [0.42, -h], [0.5, -h * 0.9], [0.54, -h * 0.66]];
   for (let i = 0; i < 4; i++) { const a = -h * 0.62 + i * h * 0.41; tread.push([0.54, a], [0.515, a + h * 0.05], [0.54, a + h * 0.1]); }
@@ -166,6 +217,32 @@ function truckWheel(width, scan) {
     const n = new THREE.Mesh(nut, alloy); n.rotation.z = Math.PI / 2; n.position.set(h * 0.7, Math.cos(a + 0.31) * 0.135, Math.sin(a + 0.31) * 0.135); g.add(n);
   }
   return g;
+}
+
+// The wheel assembly is static. Bake its identical materials into three draws
+// instead of drawing every tread, bolt and recess separately on every frame.
+function batchWheels(root) {
+  root.updateMatrixWorld(true);
+  const groups = new Map(), originals = new Set();
+  root.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrixWorld);
+    if (mesh.matrixWorld.determinant() < 0 && geometry.index) {
+      const indices = geometry.index.array;
+      for (let i = 0; i < indices.length; i += 3) [indices[i], indices[i + 2]] = [indices[i + 2], indices[i]];
+    }
+    if (!groups.has(mesh.material)) groups.set(mesh.material, []);
+    groups.get(mesh.material).push(geometry); originals.add(mesh.geometry);
+  });
+  const result = new THREE.Group();
+  for (const [material, geometries] of groups) {
+    const merged = mergeGeometries(geometries);
+    if (!merged) throw new Error('Could not prepare recovery truck wheels.');
+    merged.computeBoundingSphere(); result.add(new THREE.Mesh(merged, material));
+    geometries.forEach((geometry) => geometry.dispose());
+  }
+  originals.forEach((geometry) => geometry.dispose());
+  return result;
 }
 
 // Mercedes cab and chassis + flatbed deck + a car sitting on the deck.
@@ -200,9 +277,11 @@ export async function buildRig(scan, carName = 'pagani', onProgress, carScan = s
   cover(0.67, 1.925, 0.46, 0.13, paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }));
   cover(0, 2.2, 0.14, 0.14, paint('#d9dde2', { metalness: 0.35, roughness: 0.3 }));
   // The cab model ships without wheels, so fit them at its three axles.
+  const wheels = new THREE.Group(), materials = wheelMaterials(scan);
   for (const [z, w] of [[1.58, 0.42], [-0.77, 0.62], [-2.37, 0.62]]) {
-    for (const side of [-1, 1]) { const wh = truckWheel(w, scan); wh.position.set(side * (1.22 - w / 2), 0.54, z); wh.scale.x = side; rig.add(wh); }
+    for (const side of [-1, 1]) { const wh = truckWheel(w, materials); wh.position.set(side * (1.22 - w / 2), 0.54, z); wh.scale.x = side; wheels.add(wh); }
   }
+  rig.add(batchWheels(wheels));
   rig.add(cab);
 
   const deck = dress(deckRaw, LOOKS.deck, scan);

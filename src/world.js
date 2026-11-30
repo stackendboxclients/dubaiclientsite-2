@@ -1,22 +1,25 @@
 // One live hologram world behind the whole page. Each section describes a "state"
 // (camera, load progress, which car, which effects) and the world eases into it.
 import * as THREE from 'three';
-import { buildRig, loadCar, createScan, hologramEdges, studioEnvironment, glowTexture, flat, contactShadow } from './studio.js';
+import { buildRig, loadCar, createScan, prepareHologramEdges, studioEnvironment, glowTexture, flat, contactShadow } from './studio.js';
+import { damping, loadingCycle, renderRatio } from './scroll-state.js';
 
 const ICE = new THREE.Color('#58ccff'), GOLD = new THREE.Color('#ffc978'), RED = new THREE.Color('#ff3b47');
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const span = (p, a, b) => clamp((p - a) / (b - a));
 const smooth = (v) => v * v * (3 - 2 * v);
 
-export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1, loop: 0, pace: 1 };
+export const DEFAULT = { yaw: -0.95, dist: 21, h: 5.4, look: 1.5, x: 0, y: 0, holo: 0, speed: 2, load: 1, car: 'pagani', fx: [], dim: 1, loop: 0, pace: 1, intro: 0 };
 
 export async function createWorld(canvas, { reduced = false, onReady, labels = [] } = {}) {
   const lowEnd = Math.min(innerWidth, innerHeight) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const small = () => innerWidth < 1024;
   // Keep antialiasing, while avoiding excess pixel work on small/high-density screens.
-  const wanted = () => Math.min(lowEnd ? 1.25 : 1.5, Math.max(1, devicePixelRatio));
+  const wanted = () => renderRatio(innerWidth, innerHeight, devicePixelRatio, lowEnd);
   let ratio = wanted(), slow = 0;
+  const profile = new URLSearchParams(location.search).has('perf');
+  let frameSamples = [], reportAt = 0;
   renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
@@ -160,7 +163,8 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i), k = clamp((Math.hypot(x * 1.2, y * 0.8) - 11) / 16); sp.setZ(i, k * (Math.sin(x * 0.16 + Math.sin(y * 0.09) * 2) * 2.8 + Math.sin(y * 0.27) * 1.2 + 1.2) + Math.sin(x * 3.1 + y * 1.4) * 0.025); }
   sandGeo.computeVertexNormals();
   const sandMesh = new THREE.Mesh(sandGeo, new THREE.MeshStandardMaterial({ color: '#8f5626', roughness: 1, metalness: 0 })); sandMesh.rotation.x = -Math.PI / 2; sandMesh.position.y = 0.01; desert.add(sandMesh);
-  const sun = new THREE.DirectionalLight('#ffb060', 1.5); sun.position.set(-16, 7, -10); desert.add(sun);
+  // Keep the light count stable so entering sand doesn't recompile every car shader.
+  const sun = new THREE.DirectionalLight('#ffb060', 0); sun.position.set(-16, 7, -10); scene.add(sun);
   const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture('rgba(255,196,120,1)'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); orb.position.set(-30, 12, -45); orb.scale.setScalar(22); desert.add(orb);
   const grainPos = new Float32Array(500 * 3); for (let i = 0; i < 500; i++) grainPos.set([(rnd() - 0.5) * 30, rnd() * 2.6, (rnd() - 0.5) * 34], i * 3);
   const grainGeo = new THREE.BufferGeometry(); grainGeo.setAttribute('position', new THREE.BufferAttribute(grainPos, 3));
@@ -179,6 +183,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   // Ramp and winch cable used while loading.
   const ramp = new THREE.Group(); stage.add(ramp);
   const winch = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), lineMat(GOLD, 1)); stage.add(winch);
+  winch.frustumCulled = false;
 
   // ---------- The truck and the cars ----------
   const scan = createScan(), carScan = createScan();
@@ -190,9 +195,9 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   for (const part of [holder, first]) { part.position.sub(hinge); bed.add(part); }
   stage.add(truck);
   truck.add(contactShadow(4.6, 12, 0.02, 0.85));
-  const edges = hologramEdges(truck, scan, first);
+  const edges = await prepareHologramEdges(truck, scan, first);
   const cars = { pagani: first };
-  const carEdges = { pagani: hologramEdges(first, scan) };
+  const carEdges = { pagani: await prepareHologramEdges(first, scan) };
   const zOff = rig.position.z;
   const rear = new THREE.Box3().setFromObject(rig).min.z - zOff;
   for (const x of [-0.95, 0.95]) {
@@ -201,43 +206,50 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     for (let i = 1; i < 9; i++) { const p = a.clone().lerp(b, i / 9); ramp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, new THREE.Vector3(x * 0.45, p.y, p.z)]), lineMat(ICE, 0.55))); }
   }
   ramp.position.z = zOff;
+  await renderer.compileAsync(scene, camera);
   onReady?.();
   const pending = {};
   function need(name) {
-    if (cars[name] || pending[name]) return;
-    pending[name] = loadCar(name, carScan).then((c) => {
-      c.rotation.x = pitch; c.visible = false; bed.add(c); cars[name] = c; carEdges[name] = hologramEdges(c, carScan);
-      carEdges[name].show(wasHolo ?? true);
+    if (cars[name]) return Promise.resolve();
+    if (pending[name]) return pending[name];
+    return pending[name] = loadCar(name, carScan).then(async (c) => {
+      c.rotation.x = pitch; c.visible = false;
+      const outline = await prepareHologramEdges(c, carScan);
+      outline.show(wasHolo ?? true);
+      await renderer.compileAsync(c, camera, scene);
+      bed.add(c); cars[name] = c; carEdges[name] = outline;
       if (reduced) draw(0.016, 4);
     }).catch(() => { delete pending[name]; });
   }
 
   // ---------- State, loop ----------
   const target = { ...DEFAULT }, now = { ...DEFAULT, holo: 1, dist: 30, yaw: -2.2 };
-  let loadClock = 0, shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
+  let loadClock = 0, shown = 'pagani', swap = 1, t0 = null, raf = 0, last = 0, elapsed = 0, drag = 0, hold = false, px = 0, py = 0, wasHolo = null, alive = true;
   const scanDirection = new THREE.Vector3(), dentPosition = new THREE.Vector3(), routePosition = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0), nightColor = new THREE.Color('#03060b'), sandColor = new THREE.Color('#241318');
-  let labelWidths = [], viewWidth = 0, viewHeight = 0;
+  const blendKeys = ['yaw', 'dist', 'h', 'look', 'x', 'y', 'holo', 'speed', 'dim'];
+  const effectEntries = Object.entries(fx), effectOffsets = ['wheels', 'scan', 'beacon', 'pulse', 'box', 'stream', 'pin', 'damage', 'hazard', 'straps'];
+  const cablePositions = winch.geometry.attributes.position;
+  let labelWidths = [], viewWidth = 0, viewHeight = 0, lastViewX = NaN, lastViewY = NaN, routesWereShown = false;
   function draw(dt, t) {
     if (t0 === null) t0 = t;
-    const k = reduced ? 1 : 1 - Math.exp(-dt * 3.2 * (target.pace || 1));
-    for (const n of ['yaw', 'dist', 'h', 'look', 'x', 'y', 'holo', 'speed', 'dim']) now[n] += (target[n] - now[n]) * k;
+    const k = reduced ? 1 : damping(dt, 12 * (target.pace || 1));
+    for (const n of blendKeys) now[n] += (target[n] - now[n]) * k;
     // Looping scenes winch the car aboard again and again on their own.
     let wantLoad = target.load;
-    if (target.loop && !reduced) { loadClock += dt; const p = (loadClock % 7.5) / 7.5; wantLoad = 0.38 + 0.62 * smooth(clamp((p - 0.1) / 0.7)); if (p < 0.03) now.load = 0.38; } else loadClock = 0;
-    now.load += (wantLoad - now.load) * (reduced ? 1 : 1 - Math.exp(-dt * 7));
+    if (target.loop && !reduced) { loadClock += dt; wantLoad = loadingCycle(loadClock); } else loadClock = 0;
+    now.load += (wantLoad - now.load) * (reduced ? 1 : damping(dt, 12 * target.pace));
     time.value = t; scan.uTime.value = t;
     travel.value += reduced ? 0 : dt * now.speed * 3;
     renderer.toneMappingExposure = 1.05 * now.dim;
 
     // Car swap: dissolve to nothing, change model, rebuild.
-    need(target.car);
     if (target.car !== shown && cars[target.car]) { shown = target.car; swap = reduced ? 1 : 0; }
-    swap = Math.min(1, swap + dt * 1.4);
+    swap = Math.min(1, swap + dt * 7);
     for (const [n, c] of Object.entries(cars)) c.visible = n === shown;
 
     // Opening: full hologram, then the real truck builds from back to front. Later states set their own share.
-    const intro = reduced ? 1 : smooth(span(t - t0, 2.6, 5.4));
+    const intro = reduced || !target.intro ? 1 : smooth(span(t - t0, .3, 1.8));
     const share = Math.max(hold ? 1 : 0, now.holo);
     const real = Math.min(intro, 1 - share, swap < 1 ? swap : 1);
     scanDirection.set(Math.sin(stage.rotation.y), 0, Math.cos(stage.rotation.y));
@@ -268,15 +280,15 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     car.rotation.z = stuck * 0.16 + damaged * 0.045;
     const loading = L < 0.985;
     ramp.visible = loading; winch.visible = loading;
-    if (loading) winch.geometry.setFromPoints([new THREE.Vector3(0, 1.75, -0.1 + zOff), new THREE.Vector3(0, y + 0.55, z + 2.15 + zOff)]);
+    if (loading) { cablePositions.setXYZ(0, 0, 1.75, -0.1 + zOff); cablePositions.setXYZ(1, 0, y + 0.55, z + 2.15 + zOff); cablePositions.needsUpdate = true; }
 
-    drag *= 0.94;
+    drag *= Math.exp(-dt * 3.7);
     stage.rotation.y = now.yaw + (reduced ? 0 : Math.sin(t * 0.21) * 0.09) + drag;
 
 
-    for (const [name, g] of Object.entries(fx)) {
+    for (const [name, g] of effectEntries) {
       const want = name === 'base' || target.fx.includes(name) ? 1 : 0;
-      g.userData.w += (want - g.userData.w) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+      g.userData.w += (want - g.userData.w) * (reduced ? 1 : damping(dt, 16));
       const w = g.userData.w; g.visible = w > 0.02;
       if (g.visible) g.scale.setScalar(0.7 + 0.3 * w);
     }
@@ -288,11 +300,12 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     if (hazard.visible) triangle.material.emissiveIntensity = 0.8 + Math.abs(Math.sin(t * 5)) * 1.8;
     const gp = grainGeo.attributes.position; if (desert.visible) { for (let i = 0; i < 500; i++) { let gx = gp.getX(i) + dt * (2 + (i % 7)); if (gx > 15) gx = -15; gp.setX(i, gx); } gp.needsUpdate = true; }
     const sandW = desert.userData.w;
+    sun.intensity = sandW * 1.5;
     scene.background.copy(nightColor).lerp(sandColor, sandW); scene.fog.color.copy(scene.background);
     ground.visible = sandW < 0.5;
     crate.position.set(0, y + 1.02, z + zOff * 0);
     // Effects authored around the rig follow its offset.
-    for (const n of ['wheels', 'scan', 'beacon', 'pulse', 'box', 'stream', 'pin', 'damage', 'hazard', 'straps']) fx[n].position.z = zOff * fx[n].scale.z;
+    for (const n of effectOffsets) fx[n].position.z = zOff * fx[n].scale.z;
     arcA.rotation.z = t * 0.4; arcB.rotation.z = -t * 0.25;
     if (wheels.visible) wheelRings.forEach((g, i) => { g.children[0].rotation.z = t * 2 + i; g.children[1].rotation.z = -t * 1.4; g.scale.setScalar(1 + Math.sin(t * 4 + i) * 0.07); });
     if (scanFx.visible) sheet.position.z = -0.5 + Math.sin(t * 1.3) * 5.5 - zOff * 0.3;
@@ -307,7 +320,7 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     if (pin.visible) pinRings.forEach((m, i) => { const p = (t * 0.8 + i / 3) % 1; m.scale.setScalar(0.3 + p * 3); m.material.opacity = (1 - p) * 0.9; });
     if (routes.visible) arcs.forEach(({ curve, dot, tube }, i) => {
       // A ball of light travels out and lands on each named area.
-      const p = (t * 0.32 + i * 0.137) % 1; dot.position.copy(curve.getPoint(clamp(p * 1.15))); dot.scale.setScalar(p > 0.87 ? 1 + (p - 0.87) * 14 : 1);
+      const p = (t * 0.32 + i * 0.137) % 1; curve.getPoint(clamp(p * 1.15), dot.position); dot.scale.setScalar(p > 0.87 ? 1 + (p - 0.87) * 14 : 1);
       tube.geometry.setDrawRange(0, Math.floor(clamp(routes.userData.w * 1.2) * tube.geometry.index.count / 36) * 36);
     });
 
@@ -320,9 +333,16 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
     const fit = camera.aspect < 1 ? Math.min(2.5, 1.12 / camera.aspect) : Math.max(1, 1.5 / camera.aspect);
     camera.position.set(px * 1.8, now.h * fit * 0.85 - py * 1.2, now.dist * fit);
     camera.lookAt(0, now.look, 0);
-    camera.setViewOffset(w, h, -now.x * w, -now.y * h, w, h);
+    if (Math.abs(now.x - lastViewX) > .00001 || Math.abs(now.y - lastViewY) > .00001 || Number.isNaN(lastViewX)) {
+      camera.setViewOffset(w, h, -now.x * w, -now.y * h, w, h); lastViewX = now.x; lastViewY = now.y;
+    }
     renderer.render(scene, camera);
     const shownRoutes = routes.userData.w || 0;
+    if (shownRoutes <= .02) {
+      if (routesWereShown) labels.forEach((el) => { el.style.opacity = '0'; });
+      routesWereShown = false; return;
+    }
+    routesWereShown = true;
     labels.forEach((el, i) => {
       const v = routePosition.copy(arcs[i].curve.v2).project(camera), on = shownRoutes > 0.6 && v.z < 1;
       el.style.opacity = on ? '1' : '0';
@@ -332,13 +352,33 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
       el.style.transform = `translate3d(${x}px, ${sy}px, 0) translate(-50%, -100%)`;
     });
   }
-  function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; viewWidth = w; viewHeight = h; labelWidths = labels.map((el) => el.offsetWidth); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); if (reduced) draw(0.016, 4); }
+  let appliedRatio = 0;
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    ratio = Math.min(ratio, wanted());
+    if (w === viewWidth && h === viewHeight && ratio === appliedRatio) return;
+    viewWidth = w; viewHeight = h; appliedRatio = ratio; lastViewX = NaN;
+    labelWidths = labels.map((el) => el.offsetWidth);
+    renderer.setPixelRatio(ratio); renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    if (reduced) draw(0.016, 4);
+  }
   const loop = (ms) => {
     raf = 0; const gap = last ? (ms - last) / 1000 : 0.016; last = ms;
+    if (profile) {
+      frameSamples.push(gap * 1000);
+      if (ms - reportAt > 2000) {
+        const sorted = frameSamples.slice().sort((a, b) => a - b);
+        document.documentElement.dataset.renderStats = JSON.stringify({ median: +sorted[Math.floor(sorted.length * .5)].toFixed(1), p95: +sorted[Math.floor(sorted.length * .95)].toFixed(1), calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, ratio, samples: sorted.length, requestedCar: target.car, shownCar: shown, preparedCars: Object.keys(cars), transitionError: +Math.abs(target.x - now.x).toFixed(4) });
+        frameSamples = []; reportAt = ms;
+      }
+    }
     // If frames run slow, render fewer pixels instead of stuttering.
     slow = gap > 0.026 ? slow + 1 : Math.max(0, slow - 1);
-    if (slow > 24 && ratio > 1) { ratio = Math.max(1, ratio - 0.15); renderer.setPixelRatio(ratio); resize(); slow = 0; }
-    draw(Math.min(0.05, gap) * 1.2, ms / 1000 * 1.2); queue();
+    if (slow > 36 && ratio > .7) { ratio = Math.max(.7, ratio - .1); resize(); slow = 0; }
+    const dt = Math.min(.1, gap) * 1.2; elapsed += dt;
+    draw(dt, elapsed); queue();
   };
   const queue = () => { if (alive && !raf && !document.hidden && !reduced) raf = requestAnimationFrame(loop); };
   const stop = () => { cancelAnimationFrame(raf); raf = 0; last = 0; };
@@ -349,7 +389,8 @@ export async function createWorld(canvas, { reduced = false, onReady, labels = [
   resize(); queue();
 
   return {
-    set(state) { Object.assign(target, DEFAULT, state); if (reduced) draw(0.016, 4); },
+    set(state) { Object.assign(target, DEFAULT, state); if (!cars[target.car] && !pending[target.car]) need(target.car); if (reduced) draw(0.016, 4); },
+    prepare(names) { return Promise.all([...new Set(names)].map(need)); },
     patch(part) { Object.assign(target, part); if (reduced) draw(0.016, 4); },
     turn(dx) { drag += dx * 0.004; },
     hologram(v) { hold = v; if (reduced) draw(0.016, 4); },

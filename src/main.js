@@ -186,7 +186,7 @@ const screens = $$('.screen');
 let world = null, active = screens[0], carryIndex = 0;
 const carryState = () => ({ ...side(), yaw: [-0.85, -1.4, -1.2, -1.15][carryIndex], dist: carryIndex === 2 ? 17 : 19, h: 4.8, car: CARRY_CARS[carryIndex], speed: 2, fx: carryIndex === 2 ? ['straps'] : [] });
 const STATES = {
-  hero: () => ({ ...side(), y: wide() ? 0.075 : -0.14, yaw: -0.95, dist: 21, h: 5, speed: 2 }),
+  hero: () => ({ ...side(), y: wide() ? 0.075 : -0.14, yaw: -0.95, dist: 21, h: 5, speed: 2, intro: 1 }),
   statement: () => ({ x: 0, y: 0.2, yaw: -1.57, dist: 28, h: 3.6, holo: 1, speed: 7, dim: 0.9 }),
   recovery: () => ({ ...side(), yaw: -2.5, dist: 26, h: 6, load: 0, speed: 8, fx: ['pin'] }),
   carry: carryState,
@@ -226,6 +226,11 @@ const SCENES = {
 const serviceState = (i) => { const s = { dist: 21, h: 5, ...side(!(i % 2)), ...SCENES[SERVICES[i].icon] }; if (s.park && wide()) { s.x *= 0.55; s.dist += 2; }; return s; };
 const stateFor = (el) => (el.dataset.service ? serviceState(+el.dataset.service) : STATES[el.dataset.state]());
 const apply = () => world?.set(stateFor(active));
+function prepareNearby() {
+  if (!world || navigator.connection?.saveData) return;
+  const index = screens.indexOf(active);
+  world.prepare(screens.slice(Math.max(0, index - 1), index + 5).map((screen) => stateFor(screen).car || 'pagani'));
+}
 
 /* ---------- Timed scenes: they play by themselves ---------- */
 let frame = 0, interval = 0;
@@ -234,9 +239,11 @@ function recovery(p) {
   const i = Math.min(3, Math.floor(p * 4));
   acts.forEach((a, k) => a.classList.toggle('on', k === i));
   bars.forEach((b, k) => { b.style.transform = `scaleX(${Math.min(1, Math.max(0, p * 4 - k))})`; });
-  const load = Math.min(1, Math.max(0, (p - 0.2) / 0.48));
-  num.textContent = `${Math.round(load * 100)}%`; hud.style.transform = `scaleX(${load})`;
-  label.textContent = p < 0.2 ? 'Arriving' : load < 1 ? 'Loading' : p < 0.76 ? 'Securing' : 'On the way';
+  const load = Math.min(1, Math.max(0, (p - .25) / .25));
+  const percent = `${Math.round(load * 100)}%`, phase = ['Arriving', 'Loading', 'Securing', 'On the way'][i];
+  if (num.textContent !== percent) num.textContent = percent;
+  hud.style.transform = `scaleX(${load})`;
+  if (label.textContent !== phase) label.textContent = phase;
   const view = [
     { yaw: -2.2, dist: 31, h: 7, speed: p < 0.14 ? 9 : 0, fx: ['pin'] },
     { yaw: -1.55, dist: 30, h: 4.6, speed: 0 },
@@ -268,12 +275,17 @@ function play(el) {
   }
 }
 loads.forEach((l, i) => l.addEventListener('click', () => { clearInterval(interval); setCarry(i); }));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { cancelAnimationFrame(frame); clearInterval(interval); }
+  else play(active);
+});
 if (reduced) { acts.forEach((a) => a.classList.add('on')); steps.forEach((s) => s.classList.add('on')); }
 
 function enter(el) {
   active = el;
   root.dataset.at = el.dataset.state || 'service';
-  apply(); play(el);
+  root.dataset.scene = el.dataset.service !== undefined ? SERVICES[+el.dataset.service].icon : el.dataset.state;
+  apply(); play(el); prepareNearby();
 }
 // Reveal incoming words before a scene becomes active, so shorter sections have no blank handoff.
 const io = new IntersectionObserver((entries) => {
@@ -304,7 +316,7 @@ measureScreens();
 import('./world.js')
   .then(({ createWorld }) => createWorld($('.world canvas'), { reduced, labels: $$('.area'), onReady: () => root.classList.add('live') }))
   .then((w) => {
-    world = w; apply();
+    world = w; apply(); prepareNearby();
     let lastX = null;
     $('.hero').addEventListener('pointerdown', (e) => { if (!e.target.closest('button, a')) lastX = e.clientX; });
     addEventListener('pointermove', (e) => { if (lastX !== null) { w.turn(e.clientX - lastX); lastX = e.clientX; } }, { passive: true });
