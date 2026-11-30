@@ -33,5 +33,5 @@ export const icon = (name, cls = '') =>
 
 export const hookSvg = `<svg viewBox="0 0 34 56" aria-hidden="true"><defs><linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#5a5f66"/><stop offset=".45" stop-color="#f4f6f8"/><stop offset=".7" stop-color="#9aa1aa"/><stop offset="1" stop-color="#3d4147"/></linearGradient></defs><rect x="11" y="0" width="12" height="13" rx="3" fill="url(#steel)"/><circle cx="17" cy="16" r="4.5" fill="none" stroke="url(#steel)" stroke-width="3.5"/><path d="M17 21v9c13 3 15 22-1 22-9 0-14-8-11-15l7 4" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round"/></svg>`;
 
-// Brand mark: a tow hook inside a hexagonal wheel nut.
-export const logo = `<svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe3b0"/><stop offset="1" stop-color="#c58f3f"/></linearGradient></defs><path d="M32 2 58 17v30L32 62 6 47V17z" fill="#071426" stroke="url(#lg)" stroke-width="3.5" stroke-linejoin="round"/><path d="M12 46q20-9 40 0" fill="none" stroke="#8fdcff" stroke-width="2" opacity=".8"/><path d="M32 12v16M26 28h12v6c10 3 11 19-5 19-9 0-14-7-11-14l8 4" fill="none" stroke="url(#lg)" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Original recovery brand mark, shared by the header, footer and favicon.
+export const logo = '<img class="mark" src="/brand-mark.svg" width="48" height="48" alt="">';

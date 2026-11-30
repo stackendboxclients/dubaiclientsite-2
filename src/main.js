@@ -4,6 +4,8 @@ import './style.css';
 import { BRAND, CONTACT, HERO, SERVICES, SEQUENCE, CARRY, REASONS, STEPS, FAQS, AREAS } from './content.js';
 import { icon, hookSvg, logo } from './art.js';
 import { sceneIndexAt } from './scroll-state.js';
+import { galleryMarkup, initGallery } from './gallery.js';
+import { reviewsMarkup, initReviews } from './reviews.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -35,12 +37,7 @@ const credit = `<a class="seb" href="https://www.stackendbox.com/" target="_blan
 
 $('#app').innerHTML = `
 <a class="skip" href="#services">Skip to services</a>
-<header class="nav">
-  <a class="logo" href="#top">${logo}<span>${BRAND}</span></a>
-  <nav aria-label="Main">${NAV.map(([t, id]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
-  ${actions('nav-actions')}
-  <button class="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
-</header>
+
 <div id="menu" class="menu" hidden><nav aria-label="Mobile">${NAV.map(([t, id]) => `<a href="#${id}">${t}</a>`).join('')}</nav>${actions()}</div>
 
 <div class="world" aria-hidden="true"><canvas></canvas></div>
@@ -50,6 +47,12 @@ $('#app').innerHTML = `
 
 <main id="top">
 <section class="screen hero" data-state="hero" aria-label="Dubai car recovery, shown with a hologram of a flatbed truck carrying a car">
+<header class="nav">
+  <a class="logo" href="#top">${logo}<span>${BRAND}</span></a>
+  <nav aria-label="Main">${NAV.map(([t, id]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
+  ${actions('nav-actions')}
+  <button class="burger" aria-expanded="false" aria-controls="menu" aria-label="Menu"><i></i><i></i></button>
+</header>
   <div class="panel">
     <p class="pickup">${esc(HERO.pickup)}</p>
     <h1 aria-label="${esc(HERO.title)}"><span aria-hidden="true">${words(HERO.title)}</span></h1>
@@ -116,6 +119,8 @@ ${REASONS.map(([t, d, ic], i) => `<section class="screen reason${i % 2 ? ' flip'
 
 <section class="screen outro" data-state="away" aria-label="Contact us">
   <div class="panel centre top"><h2>Stopped somewhere? Tell us where.</h2>${actions()}</div>
+  ${galleryMarkup}
+  ${reviewsMarkup}
 </section>
 </main>
 
@@ -133,6 +138,9 @@ ${REASONS.map(([t, d, ic], i) => `<section class="screen reason${i % 2 ? ' flip'
 <div class="dock">${actions()}</div>
 <div class="toast" role="status" aria-live="polite"></div>
 `;
+
+initGallery();
+initReviews();
 
 /* ---------- Contact buttons (blank until numbers are supplied) ---------- */
 let toastTimer;

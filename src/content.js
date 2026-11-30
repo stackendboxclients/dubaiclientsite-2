@@ -12,11 +12,11 @@ export const INCLUDE_FULL_DOWN_BOX = true;
 // Hero text, word for word as supplied.
 export const HERO = {
   pickup: 'Vehicle pickup in Dubai, with delivery anywhere within Dubai or across the UAE.',
-  title: 'Car towing & Car recovery in Dubai 24/7',
+  title: 'Car towing & car recovery in Dubai 24/7',
   arrival: 'Within Dubai arrival time 15 minutes',
-  description: 'Car towing, Luxury & Sports car recovery/towing, Flatbed car towing & recovery, roadside assistance, car breakdown recovery, desert and off-road car recovery, motorcycle transport, accident car recovery, '
-    + (INCLUDE_FULL_DOWN_BOX ? 'Full DOWN AND BOX CAR RECOVERY, ' : '')
-    + 'emergency car recovery and towing, Basement car recovery Call us. We are available 24/7.',
+  description: 'Car towing, luxury & sports car recovery/towing, flatbed car towing & recovery, roadside assistance, car breakdown recovery, desert and off-road car recovery, motorcycle transport, accident car recovery, '
+    + (INCLUDE_FULL_DOWN_BOX ? 'Full down and box car recovery, ' : '')
+    + 'emergency car recovery and towing, basement car recovery. Call us. We are available 24/7.',
 };
 
 // Headings are word for word. Descriptions are newly written with the same meaning.
