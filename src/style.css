@@ -347,3 +347,47 @@ button:disabled { cursor: wait; opacity: .65; }
   .write-review form { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .submitted-stars, .review-stars span { animation: none; } }
+
+/* Restore the original spacious scenes and hero typography around the supplied logo. */
+:root { --heading: #ffd000; --gold: #ffd000; }
+.screen:not(.hero):not(.outro) { height: auto; min-height: 100svh; padding: var(--top) var(--gutter) var(--bottom); }
+.screen { --bottom: calc(88px + env(safe-area-inset-bottom)); }
+.panel { gap: clamp(7px, 1.5vh, 20px); }
+.hero .panel { padding-left: 0; border-left: 0; gap: clamp(7px, 1.5vh, 20px); }
+.hero .panel h1 { font-weight: 950; font-stretch: 108%; letter-spacing: -.01em; line-height: 1.03; text-wrap: balance; }
+.hero .panel .pickup, .hero .panel .arrival, .hero .panel .desc { font-weight: 900; letter-spacing: normal; }
+.hero .panel .desc { line-height: 1.52; color: #fff; }
+.hero .panel::before { inset: -30px -70px; }
+.nav { height: 116px; border-color: rgb(255 208 0 / .45); }
+.nav .logo { max-width: none; flex: 0 0 auto; }
+.logo > span, .foot-logo > span { display: none; }
+.nav .mark { width: 156px; height: 104px; object-fit: contain; }
+.foot-logo .mark { width: min(440px, 76vw); height: auto; object-fit: contain; }
+.btn-call { color: #fff; background: #d71727; border: 1.5px solid #f14550; }
+.btn-wa, .request form .btn { color: #fff; background: #087c3b; border: 1.5px solid #20c467; }
+.dock { display: block; position: fixed; z-index: 60; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(460px, calc(100% - 20px)); padding: 7px; border-radius: 12px; border: 1px solid rgb(255 208 0 / .4); background: rgb(3 8 15 / .96); }
+.dock .actions { display: flex; flex-wrap: nowrap; gap: 8px; }
+.dock .btn { flex: 1; min-height: 46px; padding: 0 12px; }
+.hero .panel .actions { display: flex; }
+[data-at='away'] .dock, .menu-open .dock { display: block; }
+.service-gallery { border-color: rgb(255 208 0 / .25); }
+.review-list { scrollbar-color: #ffd000 #132034; }
+@media (max-aspect-ratio: 11/10) {
+  .screen .panel, .flip .panel, .hero .panel { gap: clamp(5px, 1vh, 14px); }
+  .hero .panel h1 { font-size: clamp(1.85rem, min(9.2vw, 5.2vh), 4.4rem); }
+  .hero .panel .desc { font-size: clamp(.72rem, min(3.1vw, 1.5vh), 1rem); }
+  .hero .panel .actions { display: none; }
+}
+@media (max-width: 700px) {
+  .nav { height: 104px; }
+  .nav .mark { width: 138px; height: 92px; }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 520px) {
+  .nav { height: 66px; }
+  .nav .mark { width: 87px; height: 58px; }
+  .hero .panel h1 { font-size: clamp(1.3rem, 7.2vh, 2.4rem); }
+  .hero .panel .desc { font-size: clamp(.6rem, 2.45vh, .75rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.recovery { height: auto; min-height: 0; }
+}

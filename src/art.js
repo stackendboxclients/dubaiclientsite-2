@@ -34,4 +34,4 @@ export const icon = (name, cls = '') =>
 export const hookSvg = `<svg viewBox="0 0 34 56" aria-hidden="true"><defs><linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#5a5f66"/><stop offset=".45" stop-color="#f4f6f8"/><stop offset=".7" stop-color="#9aa1aa"/><stop offset="1" stop-color="#3d4147"/></linearGradient></defs><rect x="11" y="0" width="12" height="13" rx="3" fill="url(#steel)"/><circle cx="17" cy="16" r="4.5" fill="none" stroke="url(#steel)" stroke-width="3.5"/><path d="M17 21v9c13 3 15 22-1 22-9 0-14-8-11-15l7 4" fill="none" stroke="url(#steel)" stroke-width="6" stroke-linecap="round"/></svg>`;
 
 // Original recovery brand mark, shared by the header, footer and favicon.
-export const logo = '<img class="mark" src="/brand-mark.svg" width="48" height="48" alt="">';
+export const logo = '<img class="mark" src="/recovery-logo-transparent.webp" width="288" height="192" alt="Car Towing and Recovery Dubai">';
